@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Familienplaner</title>
+<meta name="description" content="Familienplaner mit Kalender, Schulferien NRW, Urlaubsplanung, Essensplan, Einkaufszettel, Notizen und Kontakten.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><h1>Familienplaner</h1><small id="st">Lade …</small></div>
+  <nav id="nav" aria-label="Bereiche"></nav>
+  <button class="btn g s fam" id="fam" type="button">Familie</button>
+</aside>
+<main id="main"><p class="mut">Der Planer wird geladen …</p></main>
+</div>
+<div class="ov" id="ov"><form class="sheet" id="mf" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"></h2><div id="mb"></div>
+<div class="acts"><button type="button" class="btn g" id="mdel">Löschen</button><span class="sp"></span><button type="button" class="btn g" id="mx">Abbrechen</button><button class="btn" type="submit">Speichern</button></div></form></div>
+<noscript><p style="padding:20px">Bitte JavaScript aktivieren, um den Familienplaner zu nutzen.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

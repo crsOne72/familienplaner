@@ -1,0 +1,19 @@
+rules_version = '2';
+// Nur diese Google-Konten dürfen den Familienplaner lesen und ändern.
+// Trage hier die E-Mail-Adressen eurer Familie ein (kleingeschrieben).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function familie() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'deine.adresse@gmail.com',
+          'adresse.ehefrau@gmail.com',
+          'adresse.tochter@gmail.com'
+        ];
+    }
+    match /planer/{familie}/{sammlung}/{eintrag} {
+      allow read, write: if familie();
+    }
+  }
+}

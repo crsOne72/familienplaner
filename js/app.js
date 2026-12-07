@@ -1,0 +1,365 @@
+// Familienplaner – Hauptlogik
+// Ansichten: Übersicht, Kalender (Monat/Jahr), Urlaub, Essensplan, Einkauf, Erinnerungen & Notizen, Kontakte.
+// Daten kommen über js/store.js (lokal oder Firebase).
+import { createStore, COLS } from './store.js';
+
+// Beschriftet Tabellenzellen für die gestapelte Handy-Ansicht.
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>ds(new Date());
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return addD(x,-((x.getDay()+6)%7))};
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const fmt=s=>{const d=pd(s);return `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`};
+const fmtL=s=>{const d=pd(s);return `${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const fmtK=s=>{const d=pd(s);return `${d.getDate()}.${d.getMonth()+1}.${String(d.getFullYear()).slice(2)}`};
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const endOf=o=>isDate(o.bis)&&o.bis>=o.von?o.bis:o.von;
+const dayDiff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+function isoWeek(d){const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());t.setDate(t.getDate()-((t.getDay()+6)%7)+3);const y=t.getFullYear(),f=new Date(y,0,4);return {y,w:1+Math.round(((t-f)/864e5-3+((f.getDay()+6)%7))/7)}}
+const wkId=d=>{const k=isoWeek(d);return `${k.y}-W${pad(k.w)}`};
+const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#8a94a3';
+const euro=n=>(Number(n)||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const SHARED='#111111'; // gemeinsame Termine: schwarz
+const DEFP=[{k:'christian',name:'Christian',col:'#2f6fdd'},{k:'frau',name:'Ehefrau',col:'#12a594'},{k:'tochter',name:'Tochter',col:'#8a5cf0'}];
+const PAL=['#2f6fdd','#12a594','#8a5cf0','#d9480f','#c2255c','#5c7cfa'];
+const TRIPCOL=['#0b6e7f','#e2542f','#2f7d4f','#7a4fd1','#c2871a','#c2367a'];
+const KAT=['Notfall','Ärzte & Gesundheit','Familie & Freunde','Schule & Arbeit','Handwerk & Haus','Behörden & Versicherung','Sonstiges'];
+const STD_PACK=['Personalausweis / Reisepass','Krankenversicherungskarte','Führerschein','Medikamente','Ladekabel & Powerbank','Sonnencreme','Reiseapotheke','Bargeld & EC-Karte','Buchungsbestätigungen','Kulturbeutel'];
+const STD_AUFG=['Unterkunft buchen','Anreise buchen','Urlaub beim Arbeitgeber beantragen','Ausweise auf Gültigkeit prüfen','Reiseversicherung prüfen','Pflanzen / Post versorgen lassen','Nachbarn Bescheid geben'];
+const STD_BUD=['Anreise','Unterkunft','Essen & Trinken','Ausflüge','Sonstiges'];
+const STAT=[['geplant','geplant, noch nicht beantragt'],['beantragt','beantragt'],['genehmigt','genehmigt'],['abgelehnt','abgelehnt']];
+
+/* ---------- Schulferien & Feiertage NRW ---------- */
+// Quelle: Ferienordnung NRW, Schulministerium NRW (letzter Ferientag jeweils eingeschlossen)
+const FERIEN=[['Weihnachtsferien','2025-12-22','2026-01-06'],['Osterferien','2026-03-30','2026-04-11'],['Pfingstferien','2026-05-26','2026-05-26'],['Sommerferien','2026-07-20','2026-09-01'],['Herbstferien','2026-10-17','2026-10-31'],['Weihnachtsferien','2026-12-23','2027-01-06'],['Osterferien','2027-03-22','2027-04-03'],['Pfingstferien','2027-05-18','2027-05-18'],['Sommerferien','2027-07-19','2027-08-31'],['Herbstferien','2027-10-23','2027-11-06'],['Weihnachtsferien','2027-12-24','2028-01-08'],['Osterferien','2028-04-10','2028-04-22']];
+const ferRow=d=>FERIEN.find(f=>d>=f[1]&&d<=f[2]);
+const ferOn=d=>{const f=ferRow(d);return f?f[0]:''};
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
+const HC={};
+function hols(y){if(HC[y])return HC[y];const E=easter(y),o={},a=(d,n)=>{o[ds(d)]=n};
+  a(new Date(y,0,1),'Neujahr');a(addD(E,-2),'Karfreitag');a(addD(E,1),'Ostermontag');a(new Date(y,4,1),'Tag der Arbeit');a(addD(E,39),'Christi Himmelfahrt');a(addD(E,50),'Pfingstmontag');a(addD(E,60),'Fronleichnam');a(new Date(y,9,3),'Tag der Deutschen Einheit');a(new Date(y,10,1),'Allerheiligen');a(new Date(y,11,25),'1. Weihnachtstag');a(new Date(y,11,26),'2. Weihnachtstag');
+  return HC[y]=Object.fromEntries(Object.entries(o).sort())}
+const holOn=d=>hols(+d.slice(0,4))[d]||'';
+const isWork=d=>{const w=pd(d).getDay();return w>0&&w<6&&!holOn(d)};
+function workDays(a,b){if(!isDate(a))return [];b=isDate(b)&&b>=a?b:a;const out=[];let x=pd(a);for(let i=0;i<400&&ds(x)<=b;i++,x=addD(x,1)){const s=ds(x);if(isWork(s))out.push(s)}return out}
+
+/* ---------- Speicher (siehe js/store.js) ---------- */
+const S={};COLS.forEach(c=>S[c]=[]);
+let store=null,state='lade';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function status(t){$('#st').textContent=t}
+function fail(e){console.error(e);status('Konnte nicht speichern – bitte Verbindung prüfen.')}
+function setLocal(c,id,b){const a=S[c],i=a.findIndex(x=>x.id===id);if(i>=0)a[i]={...b,id};else a.push({...b,id})}
+async function put(c,o,quiet){const id=o.id||uid();const b=JSON.parse(JSON.stringify(o));delete b.id;setLocal(c,id,b);if(!store)return id;try{await store.put(c,id,b,quiet)}catch(e){fail(e)}return id}
+async function del(c,id){S[c]=S[c].filter(x=>x.id!==id);if(!store)return;try{await store.del(c,id)}catch(e){fail(e)}}
+const get=(c,id)=>S[c].find(x=>x.id===id);
+/* verzögertes Speichern beim Tippen (Reisen) */
+const pend={};
+function saveSoon(c,o){setLocal(c,o.id,o);const k=c+'/'+o.id;clearTimeout(pend[k]);pend[k]=setTimeout(async()=>{const cur=get(c,o.id);delete pend[k];if(cur)await put(c,cur,true)},500)}
+
+/* ---------- Personen ---------- */
+const pers=()=>{const d=get('familie','personen');return d&&Array.isArray(d.list)&&d.list.length?d.list:DEFP};
+const pOf=k=>pers().find(p=>p.k===k);
+const pName=k=>(pOf(k)||{}).name||'';
+const pCol=k=>col((pOf(k)||{}).col);
+const chips=w=>(w||[]).map(k=>{const p=pOf(k);return p?`<span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span>`:''}).join('');
+const evCol=e=>(e.wer||[]).length>1?SHARED:pCol((e.wer||[])[0]);
+const picks=(sel,name='wer')=>`<div class="pick">${pers().map(p=>`<label class="pk" style="--c:${col(p.col)}"><input type="checkbox" name="${name}" value="${esc(p.k)}" ${sel.includes(p.k)?'checked':''}><span>${esc(p.name)}</span></label>`).join('')}</div>`;
+const persOpts=(v,none='Alle / niemand')=>(none?`<option value="">${none}</option>`:'')+pers().map(p=>`<option value="${esc(p.k)}" ${v===p.k?'selected':''}>${esc(p.name)}</option>`).join('');
+
+/* ---------- Termine, Reisen, Urlaub beim Arbeitgeber ---------- */
+function occ(e,d){if(!isDate(e.datum)||d<e.datum)return false;const w=e.wdh||'keine';
+  if(w==='keine')return d<=(isDate(e.bis)&&e.bis>=e.datum?e.bis:e.datum);
+  const a=pd(e.datum),b=pd(d);
+  if(w==='woche')return a.getDay()===b.getDay();
+  if(w==='monat')return a.getDate()===b.getDate();
+  if(w==='jahr')return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth();return false}
+const tkey=e=>e.ganz||!e.zeit?'':e.zeit;
+const fOK=w=>flt==='alle'||(w||[]).includes(flt);
+const evOn=(d,all)=>S.termine.filter(e=>occ(e,d)&&(all||fOK(e.wer))).sort((a,b)=>tkey(a).localeCompare(tkey(b)));
+const tripOn=(d,all)=>S.urlaub.filter(u=>isDate(u.von)&&d>=u.von&&d<=endOf(u)&&(all||fOK(u.teilnehmer)));
+const auOn=(d,all)=>S.arbeitsurlaub.filter(a=>isDate(a.von)&&a.status!=='abgelehnt'&&d>=a.von&&d<=endOf(a)&&(all||fOK([a.wer])));
+const tripCol=u=>col(u.farbe||TRIPCOL[0]);
+const stLab=s=>`<span class="st st-${esc(s||'geplant')}">${esc(s||'geplant')}</span>`;
+const evHtml=e=>`<button type="button" class="item ev" data-act="ev" data-id="${esc(e.id)}" style="--c:${evCol(e)}"><span class="time">${e.ganz||!e.zeit?'ganzt.':esc(e.zeit)}</span><span class="b"><span class="t">${esc(e.titel)} ${(e.wer||[]).length>1?'<span class="tag">gemeinsam</span>':''}</span><span class="mut">${e.ende&&!e.ganz?'bis '+esc(e.ende)+' · ':''}${e.ort?esc(e.ort)+' · ':''}${e.wdh&&e.wdh!=='keine'?{woche:'wöchentlich',monat:'monatlich',jahr:'jährlich'}[e.wdh]+' · ':''}</span>${chips(e.wer)}</span></button>`;
+const tripHtml=u=>`<button type="button" class="item ev" data-act="tripGo" data-id="${esc(u.id)}" style="--c:${tripCol(u)}"><span class="time">Reise</span><span class="b"><span class="t">${esc(u.titel||u.ziel||'Reise')}</span><span class="mut">${fmtK(u.von)} – ${fmtK(endOf(u))}${u.ziel&&u.titel?' · '+esc(u.ziel):''}</span> ${chips(u.teilnehmer)}</span></button>`;
+const auHtml=a=>`<button type="button" class="item ev${a.status==='genehmigt'?'':' dash'}" data-act="au" data-id="${esc(a.id)}" style="--c:${pCol(a.wer)}"><span class="time">Urlaub</span><span class="b"><span class="t">${esc(pName(a.wer)||'?')} hat Urlaub ${stLab(a.status)}</span><span class="mut">${fmtK(a.von)} – ${fmtK(endOf(a))} · ${workDays(a.von,a.bis).length} Arbeitstage</span></span></button>`;
+const dayInfo=d=>{const h=holOn(d),f=ferOn(d);return (h?`<div class="hl">Feiertag: ${h}</div>`:'')+(f?`<div class="fl">${f} NRW</div>`:'')};
+
+/* ---------- Zustand ---------- */
+const TABS=[['uebersicht','Übersicht'],['kalender','Kalender'],['urlaub','Urlaub'],['essen','Essensplan'],['einkauf','Einkauf'],['merkzettel','Erinnerungen & Notizen'],['kontakte','Kontakte']];
+const now=new Date();
+let shopMsg='',tab='uebersicht',calM=new Date(now.getFullYear(),now.getMonth(),1),sel=today(),flt='alle',wk=monday(now),q='',calV='monat',yr=now.getFullYear(),tlS=new Date(now.getFullYear(),now.getMonth(),1),trip=null,tTab='notizen',packF='alle',auY=now.getFullYear(),cpyMsg='';
+const mealOf=d=>{const x=pd(d),doc=get('essen',wkId(x));return doc&&doc.tage&&doc.tage[(x.getDay()+6)%7]||{}};
+const nextFer=t=>FERIEN.find(f=>f[2]>=t);
+
+/* ---------- Monatsraster ---------- */
+function monthGrid(m,mini){const y=m.getFullYear(),mo=m.getMonth(),t=today(),off=(m.getDay()+6)%7,dim=new Date(y,mo+1,0).getDate(),n=Math.ceil((off+dim)/7)*7,st=addD(m,-off);let c='';
+  for(let i=0;i<n;i++){const x=addD(st,i),d=ds(x),ev=evOn(d),tr=tripOn(d),au=auOn(d),h=holOn(d),fr=ferRow(d),f=fr?fr[0]:'';
+    const fl=fr&&(d===fr[1]||x.getDate()===1||x.getDay()===1);
+    const labs=[...(h?[`<span class="lab hl">${h}</span>`]:[]),...(fl?[`<span class="lab fl">${f}</span>`]:[]),...tr.map(u=>`<span class="lab fill" style="--c:${tripCol(u)}">${esc(u.titel||u.ziel||'Reise')}</span>`),...au.map(a=>`<span class="lab${a.status==='genehmigt'?'':' dash'}" style="--c:${pCol(a.wer)}">Urlaub ${esc(pName(a.wer))}</span>`),...ev.map(e=>`<span class="lab" style="--c:${evCol(e)}">${e.zeit&&!e.ganz?esc(e.zeit)+' ':''}${esc(e.titel)}</span>`)];
+    c+=`<button type="button" class="day${x.getDay()===0?' sun':''}${x.getMonth()!==mo?' out':''}${d===t?' today':''}${d===sel&&!mini?' sel':''}${f?' fer':''}${h?' hol':''}" data-act="${mini?'dayGo':'day'}" data-d="${d}" aria-label="${fmt(d)}${h?', '+h:''}${f?', '+f:''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u=>`<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a=>`<i class="rb${a.status==='genehmigt'?'':' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${ev.slice(0,5).map(e=>`<i style="--c:${evCol(e)}"></i>`).join('')}</span><span class="labs">${labs.slice(0,4).join('')}${labs.length>4?`<span class="mut">+${labs.length-4}</span>`:''}</span></button>`}
+  return `<div class="cal${mini?' mini':''}">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<b>${w}</b>`).join('')}${c}</div>`}
+const legend=()=>`<div class="legend"><button class="btn g s" data-act="flt" data-k="alle" aria-pressed="${flt==='alle'}">Alle</button>${pers().map(p=>`<button class="btn g s" data-act="flt" data-k="${esc(p.k)}" aria-pressed="${flt===p.k}"><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></button>`).join('')}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
+
+/* ---------- Ansichten ---------- */
+function vUeb(){const t=today(),days=[...Array(7)].map((_,i)=>ds(addD(new Date(),i)));
+  const up=days.map((d,i)=>{const l=evOn(d,true),tr=tripOn(d,true),au=auOn(d,true),h=holOn(d);if(!l.length&&!h&&!(i===0&&(tr.length||au.length)))return'';return `<div class="dh">${i===0?'Heute':i===1?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+(i===0?tr.map(tripHtml).join('')+au.map(auHtml).join(''):'')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten 7 Tagen.</p>';
+  const m=mealOf(t),mm=mealOf(days[1]),rem=S.erinnerungen.filter(r=>!r.erledigt).sort(byF).slice(0,5),shop=S.einkauf.filter(x=>!x.erledigt);
+  const nx=S.urlaub.filter(u=>isDate(u.von)&&endOf(u)>=t).sort((a,b)=>a.von.localeCompare(b.von))[0],nf=nextFer(t),pin=S.notizen.filter(n=>n.angeheftet).slice(0,2);
+  const cm=new Date(now.getFullYear(),now.getMonth(),1);
+  return `${get('familie','personen')?'':`<div class="note">Annahme: „Ehefrau“ und „Tochter“ sind Platzhalter. Tippe oben auf <b>Familie</b>, um die richtigen Namen und den Urlaubsanspruch einzutragen.</div>`}
+  <h2>${esc(fmtL(t))}</h2><div class="split"><div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><div class="bar"><h3 class="sp" style="margin:0">${MON[cm.getMonth()]} ${cm.getFullYear()}</h3><a class="btn g s" href="#kalender" style="display:inline-flex;align-items:center;text-decoration:none">Ganzer Kalender</a></div>${monthGrid(cm,true)}</section>
+  <section class="card"><div class="bar"><h3 class="sp" style="margin:0">Die nächsten 7 Tage</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div><div class="list">${up}</div></section></div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><h3>Mittagessen</h3><div><b>Heute:</b> ${m.gericht?esc(m.gericht):'<span class="mut">noch nichts geplant</span>'}</div><div><b>Morgen:</b> ${mm.gericht?esc(mm.gericht):'<span class="mut">noch nichts geplant</span>'}</div><p style="margin-bottom:0"><a href="#essen" class="tag">Zum Wochenplan</a></p></section>
+  <section class="card"><h3>Nächster Urlaub</h3>${nx?`<div class="big">${nx.von>t?'in '+dayDiff(t,nx.von)+' Tagen':'läuft gerade'}</div><div><b>${esc(nx.titel||nx.ziel)}</b> · ${fmtK(nx.von)} – ${fmtK(endOf(nx))}</div>`:'<p class="empty">Noch keine Reise geplant.</p>'}${nf?`<p class="mut" style="margin-bottom:0">${nf[1]<=t?'Gerade':'Nächste Schulferien'}: <span class="fl">${nf[0]}</span> ${fmtK(nf[1])} – ${fmtK(nf[2])}</p>`:''}<p style="margin-bottom:0"><a href="#urlaub" class="tag">Zur Urlaubsplanung</a></p></section>
+  <section class="card"><h3>Erinnerungen</h3><div class="list">${rem.length?rem.map(remHtml).join(''):'<p class="empty">Nichts Offenes.</p>'}</div></section>
+  <section class="card"><h3>Einkaufszettel · ${shop.length} offen</h3><p style="margin:0">${shop.length?shop.slice(0,8).map(x=>esc(x.text)).join(', ')+(shop.length>8?' …':''):'<span class="mut">Alles eingekauft.</span>'}</p><p style="margin-bottom:0"><a href="#einkauf" class="tag">Zum Einkaufszettel</a></p></section>
+  ${pin.map(n=>`<section class="card"><h3>${esc(n.titel||'Notiz')}</h3><p style="margin:0;white-space:pre-wrap">${esc(n.text)}</p></section>`).join('')}</div></div>`}
+
+function vKalender(){const tg=`<span role="group" aria-label="Ansicht" style="display:inline-flex;gap:4px"><button class="btn g s" data-act="calV" data-k="monat" aria-pressed="${calV==='monat'}">Monat</button><button class="btn g s" data-act="calV" data-k="jahr" aria-pressed="${calV==='jahr'}">Jahr</button></span>`;
+  if(calV==='jahr')return vJahr(tg);
+  const l=evOn(sel),tr=tripOn(sel),au=auOn(sel);
+  return `<div class="bar"><button class="ib" data-act="mon" data-n="-1" aria-label="Voriger Monat">‹</button><h2 style="margin:0">${MON[calM.getMonth()]} ${calM.getFullYear()}</h2><button class="ib" data-act="mon" data-n="1" aria-label="Nächster Monat">›</button><button class="btn g s" data-act="mon" data-n="0">Heute</button>${tg}<span class="sp"></span><button class="btn" data-act="newEv" data-d="${sel}">+ Termin</button></div>${legend()}
+  <div class="split">${monthGrid(calM)}<section class="card"><h3>${esc(fmtL(sel))}</h3>${dayInfo(sel)}<div class="list">${tr.map(tripHtml).join('')}${au.map(auHtml).join('')}${l.length?l.map(evHtml).join(''):'<p class="empty">Keine Termine an diesem Tag.</p>'}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-act="newEv" data-d="${sel}">+ Termin</button><button class="btn g s" data-act="auNew" data-d="${sel}">+ Urlaub beim Arbeitgeber</button></p></section></div>`}
+
+function vJahr(tg){const t=today();let ms='';
+  for(let mo=0;mo<12;mo++){const m=new Date(yr,mo,1),off=(m.getDay()+6)%7,dim=new Date(yr,mo+1,0).getDate();let c='';for(let i=0;i<off;i++)c+='<span></span>';
+    for(let dd=1;dd<=dim;dd++){const x=new Date(yr,mo,dd),d=ds(x),f=ferOn(d),h=holOn(d),w=x.getDay(),tr=tripOn(d),au=auOn(d),ev=evOn(d);
+      const bars=[...tr.map(u=>[tripCol(u),false]),...au.map(a=>[pCol(a.wer),a.status!=='genehmigt'])].slice(0,2).map(([cc,dash],i)=>`<i class="yb${dash?' dash':''}" style="--c:${cc};bottom:${2+i*4}px"></i>`).join('');
+      c+=`<button type="button" class="yd${f?' fer':''}${h?' hol':''}${w===0||w===6?' we':''}${d===t?' today':''}" data-act="dayM" data-d="${d}" title="${fmt(d)}${h?' – '+h:''}${f?' – '+f:''}" aria-label="${fmt(d)}${h?', '+h:''}${f?', '+f:''}">${dd}${ev.length?'<i class="ed"></i>':''}${bars}</button>`}
+    ms+=`<div class="ym"><h3>${MON[mo]}</h3><div class="ymg">${['M','D','M','D','F','S','S'].map(w=>`<b>${w}</b>`).join('')}${c}</div></div>`}
+  const fy=FERIEN.filter(f=>f[1].slice(0,4)==String(yr)||f[2].slice(0,4)==String(yr)),hy=Object.entries(hols(yr));
+  return `<div class="bar"><button class="ib" data-act="yr" data-n="-1" aria-label="Voriges Jahr">‹</button><h2 style="margin:0">${yr}</h2><button class="ib" data-act="yr" data-n="1" aria-label="Nächstes Jahr">›</button>${tg}<span class="sp"></span><button class="btn g s" data-act="auNew">+ Urlaub beim Arbeitgeber</button><button class="btn s" data-act="tripNew">+ Reise</button></div>${legend()}
+  <div class="yr">${ms}</div><p class="mut">Unter den Tagen: farbiger Strich = Reise bzw. Urlaub einer Person (gestrichelt, solange nicht genehmigt). Punkt = Termin. Tippe auf einen Tag für die Monatsansicht.</p>
+  <div class="split even" style="margin-top:16px"><section class="card"><h3>Schulferien NRW ${yr}</h3>${fy.length?`<table><tbody>${fy.map(f=>`<tr><td>${f[0]}</td><td class="num">${fmtK(f[1])}${f[2]!==f[1]?' – '+fmtK(f[2]):''}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Für dieses Jahr sind noch keine Ferien hinterlegt.</p>'}<p class="mut">Quelle: Ferienordnung des Schulministeriums NRW. Bewegliche Ferientage legt jede Schule selbst fest.</p></section>
+  <section class="card"><h3>Feiertage NRW ${yr}</h3><table><tbody>${hy.map(([d,n])=>`<tr><td>${n}</td><td class="num">${WD[pd(d).getDay()]}, ${fmtK(d)}</td></tr>`).join('')}</tbody></table></section></div>`}
+
+function vEssen(){const id=wkId(wk),doc=get('essen',id),tg=doc&&doc.tage||{},k=isoWeek(wk),t=today();
+  const dishes=[...new Set(S.essen.flatMap(e=>Object.values(e.tage||{}).map(x=>(x&&x.gericht||'').trim())).filter(Boolean))].sort();
+  let rows='';for(let i=0;i<7;i++){const d=addD(wk,i),g=tg[i]||{},h=holOn(ds(d));
+    rows+=`<div class="meal${ds(d)===t?' now':''}"><div class="md"><b>${WD[d.getDay()]}</b><span class="mut">${d.getDate()}.${d.getMonth()+1}.</span>${h?`<span class="hl" style="font-size:12px">${h}</span>`:''}</div><input id="m-g-${i}" data-m="g" data-i="${i}" list="dishes" placeholder="Gericht" value="${esc(g.gericht)}" aria-label="Gericht am ${WDL[d.getDay()]}"><input class="z" id="m-z-${i}" data-m="z" data-i="${i}" placeholder="Zutaten, mit Komma getrennt" value="${esc(g.zutaten)}" aria-label="Zutaten am ${WDL[d.getDay()]}"></div>`}
+  return `<div class="bar"><button class="ib" data-act="wk" data-n="-7" aria-label="Vorige Woche">‹</button><h2 style="margin:0">KW ${k.w}</h2><button class="ib" data-act="wk" data-n="7" aria-label="Nächste Woche">›</button><span class="mut">${fmtK(ds(wk))} – ${fmtK(ds(addD(wk,6)))}</span><button class="btn g s" data-act="wk" data-n="0">Diese Woche</button><span class="sp"></span><button class="btn" data-act="toShop">Zutaten auf den Einkaufszettel</button>${shopMsg?`<span class="tag" role="status">${esc(shopMsg)}</span>`:''}</div>
+  <section class="card">${rows}</section><p class="mut">Eingaben werden gespeichert, sobald du das Feld verlässt. Früher gekochte Gerichte werden beim Tippen vorgeschlagen.</p><datalist id="dishes">${dishes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`}
+
+function vEinkauf(){const o=S.einkauf.filter(x=>!x.erledigt).sort((a,b)=>(a.ts||0)-(b.ts||0)),d=S.einkauf.filter(x=>x.erledigt);
+  const it=x=>`<div class="item"><button class="chk${x.erledigt?' on':''}" data-act="shop" data-id="${esc(x.id)}" aria-label="${esc(x.text)} ${x.erledigt?'wieder offen':'abhaken'}">${x.erledigt?'✓':''}</button><span class="grow${x.erledigt?' done':''}">${esc(x.text)}</span><button class="ib" data-act="shopDel" data-id="${esc(x.id)}" aria-label="${esc(x.text)} entfernen">×</button></div>`;
+  return `<h2>Einkaufszettel</h2><div class="split even"><section class="card"><form class="add" data-form="shop"><input id="neu-einkauf" name="t" placeholder="z. B. 2 l Milch" autocomplete="off" aria-label="Neuer Artikel"><button class="btn">Dazu</button></form>
+  <div class="list">${o.length?o.map(it).join(''):'<p class="empty">Alles eingekauft.</p>'}</div></section>
+  <section class="card"><div class="bar"><h3 class="sp" style="margin:0">Im Wagen (${d.length})</h3>${d.length?'<button class="btn g s" data-act="shopClear">Erledigte löschen</button>':''}</div><div class="list">${d.map(it).join('')}</div>
+  <p><button class="btn g s" data-act="shopCopy">Liste kopieren</button> <span class="mut" role="status">${esc(cpyMsg)}</span></p><p class="mut">Mit „Liste kopieren“ kannst du den Zettel z. B. per Nachricht verschicken.</p></section></div>`}
+
+const byF=(a,b)=>(a.faellig||'9999').localeCompare(b.faellig||'9999');
+const remHtml=r=>{const t=today(),late=!r.erledigt&&isDate(r.faellig)&&r.faellig<t;return `<div class="item"><button class="chk${r.erledigt?' on':''}" data-act="rem" data-id="${esc(r.id)}" aria-label="${r.erledigt?'Wieder öffnen':'Erledigt'}">${r.erledigt?'✓':''}</button><span class="grow"><span class="${r.erledigt?'done':''}">${esc(r.text)}</span><br><span class="mut ${late?'late':''}">${isDate(r.faellig)?(late?'überfällig seit ':r.faellig===t?'heute · ':'bis ')+fmt(r.faellig):'ohne Datum'}</span> ${chips(r.wer?[r.wer]:[])}</span><button class="ib" data-act="remEdit" data-id="${esc(r.id)}" aria-label="Bearbeiten">✎</button></div>`};
+function vMerk(){const o=S.erinnerungen.filter(r=>!r.erledigt).sort(byF),d=S.erinnerungen.filter(r=>r.erledigt);
+  const ns=[...S.notizen].sort((a,b)=>(b.angeheftet?1:0)-(a.angeheftet?1:0)||(b.ts||0)-(a.ts||0));
+  return `<h2>Erinnerungen & Notizen</h2><div class="split even"><section class="card"><div class="bar"><h3 class="sp" style="margin:0">Wichtige Erinnerungen</h3><button class="btn s" data-act="remNew">+ Erinnerung</button></div>
+  <div class="list">${o.length?o.map(remHtml).join(''):'<p class="empty">Keine offenen Erinnerungen.</p>'}</div>${d.length?`<details><summary>Erledigt (${d.length})</summary><div class="list">${d.map(remHtml).join('')}</div><button class="btn g s" data-act="remClear">Erledigte löschen</button></details>`:''}</section>
+  <section><div class="bar"><h3 class="sp" style="margin:0">Notizen</h3><button class="btn s" data-act="noteNew">+ Notiz</button></div><div class="grid">${ns.length?ns.map(n=>`<button class="card nt" data-act="note" data-id="${esc(n.id)}"><b>${n.angeheftet?'<span class="tag">angeheftet</span> ':''}${esc(n.titel||'Notiz')}</b><p>${esc((n.text||'').slice(0,280))}${(n.text||'').length>280?' …':''}</p></button>`).join(''):'<p class="empty">Noch keine Notizen. Gut für WLAN-Passwort, Müllabfuhr-Tage, Ideen fürs Wochenende.</p>'}</div></section></div>`}
+
+/* ---------- Urlaub ---------- */
+function timeline(){const n=innerWidth<640?1:3,st=tlS,en=new Date(st.getFullYear(),st.getMonth()+n,1),N=dayDiff(ds(st),ds(en)),pct=d=>dayDiff(ds(st),d)/N*100,t=today();
+  const clip=(a,b)=>{const b1=ds(addD(pd(b),1));if(b1<=ds(st)||a>=ds(en))return null;const l=Math.max(0,pct(a));return [l,Math.min(100,pct(b1))-l]};
+  let we='';for(let i=0;i<N;i++){const w=addD(st,i).getDay();if(w===0||w===6)we+=`<i class="we" style="left:${i/N*100}%;width:${100/N}%"></i>`}
+  const nw=t>=ds(st)&&t<ds(en)?`<i class="now" style="left:${pct(t)}%"></i>`:'';
+  let ms='';for(let m=0;m<n;m++){const d=new Date(st.getFullYear(),st.getMonth()+m,1);ms+=`<span style="left:${pct(ds(d))}%">${MON[d.getMonth()]}${m===0||d.getMonth()===0?' '+d.getFullYear():''}</span>`}
+  let fe='';FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)fe+=`<span class="tb fe" style="left:${c[0]}%;width:${c[1]}%" title="${f[0]}: ${fmtK(f[1])} – ${fmtK(f[2])}">${f[0]}</span>`});
+  for(let i=0;i<N;i++){const d=ds(addD(st,i)),h=holOn(d);if(h)fe+=`<span class="tb ho" style="left:${(i+.5)/N*100}%" title="${h}"></span>`}
+  let rows=`<div></div><div class="tlm">${ms}</div><div class="who"><i style="--c:#f2b705"></i>Ferien</div><div class="lane fl">${we}${nw}${fe}</div>`;
+  for(const p of pers()){let b='';
+    S.urlaub.forEach(u=>{if(!isDate(u.von)||!(u.teilnehmer||[]).includes(p.k))return;const c=clip(u.von,endOf(u));if(c)b+=`<button type="button" class="tb trip" data-act="tripSel" data-id="${esc(u.id)}" style="--c:${tripCol(u)};left:${c[0]}%;width:${c[1]}%" title="${esc(u.titel)}: ${fmtK(u.von)} – ${fmtK(endOf(u))}">${esc(u.titel||u.ziel||'Reise')}</button>`});
+    S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au${a.status==='genehmigt'?' ok':' dash'}" data-act="au" data-id="${esc(a.id)}" style="--c:${col(p.col)};left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}">Urlaub ${esc(a.status||'geplant')}</button>`});
+    rows+=`<div class="who"><i style="--c:${col(p.col)}"></i>${esc(p.name)}</div><div class="lane">${we}${nw}${b}</div>`}
+  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tl">${rows}</div><p class="mut" style="margin-bottom:0">Oben in jeder Zeile die Reisen, darunter der Urlaub beim Arbeitgeber (gestrichelt, solange nicht genehmigt). Rote Striche sind Feiertage.</p></section>`}
+
+function auSection(){const Y=String(auY),list=S.arbeitsurlaub.filter(a=>isDate(a.von)&&(a.von.slice(0,4)===Y||endOf(a).slice(0,4)===Y)).sort((a,b)=>a.von.localeCompare(b.von));
+  const inY=a=>workDays(a.von,a.bis).filter(d=>d.slice(0,4)===Y).length;
+  const sum=pers().map(p=>{const mine=list.filter(a=>a.wer===p.k),by=s=>mine.filter(a=>(a.status||'geplant')===s).reduce((n,a)=>n+inY(a),0),gg=by('genehmigt'),bb=by('beantragt'),pl=by('geplant'),an=Number(p.anspruch)||0,used=gg+bb+pl;
+    if(!an&&!mine.length)return '';
+    return `<div class="card" style="background:var(--bg)"><b><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></b><div class="nums"><div>Anspruch<b>${an?an+' Tage':'–'}</b></div><div>genehmigt<b>${gg}</b></div><div>beantragt<b>${bb}</b></div>${pl?`<div>geplant<b>${pl}</b></div>`:''}${an?`<div>noch frei<b class="${an-used<0?'hl':''}">${an-used}</b></div>`:''}</div>${an?`<div class="prog"><i class="${used>an?'over':''}" style="width:${Math.min(100,used/an*100)}%"></i></div>`:''}</div>`}).join('');
+  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Urlaub beim Arbeitgeber</h3><button class="ib" data-act="auY" data-n="-1" aria-label="Voriges Jahr">‹</button><b>${auY}</b><button class="ib" data-act="auY" data-n="1" aria-label="Nächstes Jahr">›</button><button class="btn s" data-act="auNew">+ Urlaub eintragen</button></div>
+  ${sum?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin-bottom:12px">${sum}</div>`:''}${pers().some(p=>Number(p.anspruch))?'':`<p class="mut">Tipp: Trag unter <b>Familie</b> den Urlaubsanspruch pro Jahr ein, dann siehst du hier, wie viele Tage noch frei sind.</p>`}
+  ${list.length?`<table class="stack"><thead><tr><th>Wer</th><th>Zeitraum</th><th class="num">Arbeitstage</th><th>Status</th><th>beantragt am</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${chips([a.wer])}</td><td>${fmtK(a.von)} – ${fmtK(endOf(a))}</td><td class="num">${workDays(a.von,a.bis).length}</td><td>${stLab(a.status)}</td><td>${isDate(a.beantragtAm)?fmtK(a.beantragtAm):''}</td><td><button class="btn g s" data-act="au" data-id="${esc(a.id)}">Ändern</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Für dieses Jahr ist noch kein Urlaub eingetragen.</p>'}
+  <p class="mut" style="margin-bottom:0">Arbeitstage = Montag bis Freitag ohne Feiertage in NRW.</p></section>`}
+
+function coverage(u){if(!isDate(u.von))return'';const wd=workDays(u.von,u.bis),fer=[...new Set(FERIEN.filter(f=>f[1]<=endOf(u)&&f[2]>=u.von).map(f=>f[0]))];
+  const rows=(u.teilnehmer||[]).map(k=>{const mine=S.arbeitsurlaub.filter(a=>a.wer===k&&a.status!=='abgelehnt');const cov=s=>wd.filter(d=>mine.some(a=>(!s||a.status===s)&&d>=a.von&&d<=endOf(a))).length;const ok=cov('genehmigt'),any=cov();
+    const msg=ok===wd.length?'<span class="st st-genehmigt">Urlaub genehmigt</span>':any===wd.length?'<span class="st st-beantragt">Urlaub eingetragen, noch nicht genehmigt</span>':`<span class="mut">${wd.length-any} von ${wd.length} Arbeitstagen ohne Urlaub</span> <button class="btn g s" data-act="auFor" data-id="${esc(u.id)}" data-k="${esc(k)}">Urlaub eintragen</button>`;
+    return `<div>${chips([k])} ${msg}</div>`}).join('');
+  return `<div class="cov">${fer.length?`<div><span class="chip fer">${fer.join(', ')}</span><span class="mut">liegt in den Schulferien NRW</span></div>`:''}${wd.length?rows:'<div class="mut">Keine Arbeitstage in diesem Zeitraum.</div>'}</div>`}
+
+function tripDetail(u){if(!u)return `<section class="card"><h3>Keine Reise ausgewählt</h3><p class="mut">Wähle eine Reise aus der Liste oder leg mit „+ Reise planen“ eine neue an. Jede Reise erscheint in der Zeitleiste und im Kalender.</p></section>`;
+  const id=esc(u.id),n=isDate(u.von)?dayDiff(u.von,endOf(u))+1:0,pk=u.packliste||[],au=u.aufgaben||[],bp=(u.budget&&u.budget.posten)||[];
+  const cnt=L=>L.length?` (${L.filter(x=>x.erledigt).length}/${L.length})`:'';
+  let body='';
+  if(tTab==='notizen')body=`<label class="fld"><span>Notizen zur Reise</span><textarea id="tf-notizen" data-tf="notizen" placeholder="Unterkunft, Adresse, Buchungsnummern, Ideen …">${esc(u.notizen)}</textarea></label>`;
+  else if(tTab==='pack'||tTab==='aufg'){const k=tTab==='pack'?'packliste':'aufgaben',t=today();const L=(u[k]||[]).map((x,i)=>({...x,i})).filter(x=>k!=='packliste'||packF==='alle'||!x.person||x.person===packF).sort((a,b)=>k==='aufgaben'?((a.erledigt?1:0)-(b.erledigt?1:0)||(a.faellig||'9').localeCompare(b.faellig||'9')):0);
+    body=(k==='packliste'?`<div class="legend"><button class="btn g s" data-act="packF" data-k="alle" aria-pressed="${packF==='alle'}">Alle</button>${pers().filter(p=>(u.teilnehmer||[]).includes(p.k)).map(p=>`<button class="btn g s" data-act="packF" data-k="${esc(p.k)}" aria-pressed="${packF===p.k}">${esc(p.name)}</button>`).join('')}</div>`:'')+
+    `<div class="list">${L.length?L.map(x=>{const late=k==='aufgaben'&&!x.erledigt&&isDate(x.faellig)&&x.faellig<t;return `<div class="item"><button class="chk${x.erledigt?' on':''}" data-act="tripChk" data-id="${id}" data-k="${k}" data-i="${x.i}" aria-label="${esc(x.text)}">${x.erledigt?'✓':''}</button><span class="grow${x.erledigt?' done':''}">${esc(x.text)} ${chips(x.person?[x.person]:[])}${isDate(x.faellig)?`<span class="mut ${late?'late':''}"> ${late?'überfällig seit':'bis'} ${fmtK(x.faellig)}</span>`:''}</span><button class="ib" data-act="tripDel" data-id="${id}" data-k="${k}" data-i="${x.i}" aria-label="Entfernen">×</button></div>`}).join(''):`<p class="empty">${k==='packliste'?'Packliste ist leer.':'Keine Aufgaben.'}</p>`}</div>
+    <form class="add" data-form="trip" data-id="${id}" data-k="${k}"><input id="add-${k}-${id}" name="t" placeholder="${k==='packliste'?'Was muss mit?':'Was ist zu erledigen?'}" aria-label="Neuer Eintrag">${k==='aufgaben'?'<input name="f" type="date" aria-label="Fällig bis" style="flex:0 1 160px">':''}<select name="p" aria-label="Für wen">${persOpts(k==='packliste'&&packF!=='alle'?packF:'','alle')}</select><button class="btn s">Dazu</button></form>
+    <button class="btn g s" data-act="tripTpl" data-id="${id}" data-k="${k}">+ ${k==='packliste'?'Standard-Packliste':'typische Aufgaben'} einfügen</button>`}
+  else{const sG=bp.reduce((s,x)=>s+(Number(x.geplant)||0),0),sI=bp.reduce((s,x)=>s+(Number(x.ist)||0),0);
+    body=`<div class="nums"><div>Geplant<b>${euro(sG)}</b></div><div>Ausgegeben<b>${euro(sI)}</b></div><div>${sI>sG?'Darüber':'Noch frei'}<b class="${sI>sG?'hl':''}">${euro(Math.abs(sG-sI))}</b></div>${n?`<div>Pro Tag geplant<b>${euro(sG/n)}</b></div>`:''}</div><div class="prog"><i class="${sI>sG?'over':''}" style="width:${sG?Math.min(100,sI/sG*100):0}%"></i></div>
+    ${bp.length?`<table class="stack"><thead><tr><th>Posten</th><th class="num">geplant €</th><th class="num">ausgegeben €</th><th></th></tr></thead><tbody>${bp.map((x,i)=>`<tr><td><input id="bu-${i}-text" data-bud="${i}:text" value="${esc(x.text)}" aria-label="Posten"></td><td class="num"><input id="bu-${i}-geplant" type="number" step="any" inputmode="decimal" data-bud="${i}:geplant" value="${esc(x.geplant)}" aria-label="geplant"></td><td class="num"><input id="bu-${i}-ist" type="number" step="any" inputmode="decimal" data-bud="${i}:ist" value="${esc(x.ist)}" aria-label="ausgegeben"></td><td><button class="ib" data-act="tripDel" data-id="${id}" data-k="budget" data-i="${i}" aria-label="Entfernen">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Noch keine Posten.</p>'}
+    <form class="add" data-form="budget" data-id="${id}"><input id="add-bud-${id}" name="t" placeholder="Posten, z. B. Unterkunft" aria-label="Budgetposten"><input name="g" inputmode="decimal" placeholder="€ geplant" aria-label="geplant in Euro" style="flex:0 1 130px"><button class="btn s">Dazu</button></form><button class="btn g s" data-act="tripTpl" data-id="${id}" data-k="budget">+ typische Posten einfügen</button>`}
+  const t=today();
+  return `<section class="card"><div class="bar"><div class="big sp">${!isDate(u.von)?'':u.von>t?'in '+dayDiff(t,u.von)+' Tagen':endOf(u)>=t?'läuft gerade':'vorbei'}</div><button class="btn g s" data-act="tripClose">Schließen</button></div>
+  <label class="fld"><span>Titel</span><input id="tf-titel" data-tf="titel" value="${esc(u.titel)}" placeholder="z. B. Sommerurlaub"></label>
+  <div class="rowf"><label>Reiseziel<input id="tf-ziel" data-tf="ziel" value="${esc(u.ziel)}" placeholder="Ort, Land"></label><label>Von<input id="tf-von" type="date" data-tf="von" value="${esc(u.von)}"></label><label>Bis<input id="tf-bis" type="date" data-tf="bis" value="${esc(u.bis)}"></label></div>
+  <p class="mut">${n>0?n+' Tage · '+(n-1)+' Nächte · '+workDays(u.von,u.bis).length+' Arbeitstage':'Zeitraum eintragen, damit die Reise im Kalender erscheint.'}</p>
+  <h3>Wer fährt mit?</h3><div class="pick">${pers().map(p=>`<label class="pk" style="--c:${col(p.col)}"><input type="checkbox" data-tn="${esc(p.k)}" ${(u.teilnehmer||[]).includes(p.k)?'checked':''}><span>${esc(p.name)}</span></label>`).join('')}</div>
+  ${coverage(u)}
+  <h3 style="margin-top:12px">Farbe</h3><div class="pick">${TRIPCOL.map(c=>`<button type="button" class="sw${tripCol(u)===c?' on':''}" style="background:${c}" data-act="tripCol" data-id="${id}" data-k="${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
+  <div class="ttabs" role="tablist">${[['notizen','Notizen'],['pack','Packliste'+cnt(pk)],['budget','Budget'],['aufg','Aufgaben'+cnt(au)]].map(([k,l])=>`<button role="tab" data-act="tTab" data-k="${k}" aria-selected="${tTab===k}">${l}</button>`).join('')}</div>${body}
+  <div class="acts" style="margin-top:20px"><button class="btn g s" data-act="ics" data-id="${id}">Als Kalendertermin kopieren</button><span class="sp"></span><button class="btn g s" data-act="tripDelete" data-id="${id}">Reise löschen</button></div><p class="mut" role="status">${esc(cpyMsg)}</p></section>`}
+
+function vUrlaub(){const t=today(),all=S.urlaub.slice().sort((a,b)=>(a.von||'9').localeCompare(b.von||'9')),fut=all.filter(u=>!isDate(u.von)||endOf(u)>=t),past=all.filter(u=>isDate(u.von)&&endOf(u)<t).reverse();
+  const it=u=>`<button class="trp${u.id===trip?' on':''}" style="--c:${tripCol(u)}" data-act="tripSel" data-id="${esc(u.id)}"><span class="cd">${!isDate(u.von)?'':u.von>t?'in '+dayDiff(t,u.von)+' T.':endOf(u)>=t?'läuft':'vorbei'}</span><b>${esc(u.titel||'Ohne Titel')}</b><small>${esc(u.ziel||'Ziel offen')}</small><small>${isDate(u.von)?fmtK(u.von)+' – '+fmtK(endOf(u)):'Datum fehlt'}</small></button>`;
+  return `<div class="bar"><h2 class="sp" style="margin:0">Urlaubsplanung</h2><button class="btn g" data-act="auNew">+ Urlaub beim Arbeitgeber</button><button class="btn" data-act="tripNew">+ Reise planen</button></div>
+  ${timeline()}<div class="split side" style="margin-top:20px"><div><h3>Reisen</h3><div class="trips">${fut.length?fut.map(it).join(''):'<p class="empty">Noch keine Reise geplant.</p>'}</div>${past.length?`<details style="margin-top:10px"><summary>Vergangene Reisen (${past.length})</summary><div class="trips">${past.map(it).join('')}</div></details>`:''}</div>${tripDetail(get('urlaub',trip))}</div>
+  <div style="margin-top:20px">${auSection()}</div>`}
+
+function vKontakte(){const s=q.trim().toLowerCase();const l=S.kontakte.filter(c=>!s||[c.name,c.kat,c.tel,c.mail,c.adr,c.notiz].join(' ').toLowerCase().includes(s)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
+  const groups=[...KAT,...new Set(l.map(c=>c.kat).filter(k=>!KAT.includes(k)))].map(k=>[k,l.filter(c=>(c.kat||'Sonstiges')===k)]).filter(g=>g[1].length);
+  const tel=t=>{const n=String(t).replace(/[^\d+]/g,'');return n?`<a href="tel:${n}">${esc(t)}</a>`:esc(t)};
+  return `<div class="bar"><h2 class="sp" style="margin:0">Wichtige Kontakte</h2><button class="btn" data-act="ctNew">+ Kontakt</button></div><input id="ksuche" type="search" placeholder="Suchen: Name, Telefon, Kategorie …" value="${esc(q)}" aria-label="Kontakte suchen" style="margin-bottom:16px">
+  ${groups.length?groups.map(([k,cs])=>`<h3 style="margin-top:12px">${esc(k)}</h3><div class="grid">${cs.map(c=>`<div class="card ct"><div class="r"><b>${esc(c.name)}</b><button class="ib" data-act="ct" data-id="${esc(c.id)}" aria-label="${esc(c.name)} bearbeiten">✎</button></div>${c.tel?`<div>${tel(c.tel)}</div>`:''}${c.tel2?`<div>${tel(c.tel2)}</div>`:''}${c.mail?`<div>${esc(c.mail)}</div>`:''}${c.adr?`<div class="mut" style="white-space:pre-wrap">${esc(c.adr)}</div>`:''}${c.notiz?`<div class="mut">${esc(c.notiz)}</div>`:''}</div>`).join('')}</div>`).join(''):`<p class="empty">${s?'Nichts gefunden.':'Noch keine Kontakte. Notruf 112 und Polizei 110 sind gute erste Einträge.'}</p>`}`}
+
+function vLogin(){const u=store&&store.user;
+  if(state==='denied')return `<section class="card login"><h2>Kein Zugriff</h2><p>Das Konto ${esc(u&&u.email||'')} ist für diesen Planer noch nicht freigeschaltet. Bitte Christian, die Adresse in den Firestore-Regeln einzutragen (siehe README).</p><button class="btn" data-act="logout">Mit anderem Konto anmelden</button></section>`;
+  return `<section class="card login"><h2>Familienplaner</h2><p>Melde dich mit deinem Google-Konto an. Danach siehst du alle Termine, Listen und Pläne der Familie.</p><button class="btn" data-act="login">Mit Google anmelden</button></section>`}
+const V={uebersicht:vUeb,kalender:vKalender,urlaub:vUrlaub,essen:vEssen,einkauf:vEinkauf,merkzettel:vMerk,kontakte:vKontakte};
+function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}" ${k===tab?'aria-current="page"':''}>${l}</a>`).join('');
+  const m=$('#main'),a=document.activeElement;let keep=null;if(a&&a.id&&m.contains(a))keep={id:a.id,v:a.value,s:a.selectionStart,e:a.selectionEnd};
+  m.innerHTML=(state==='login'||state==='denied')?vLogin():V[tab]();
+  if(keep){const n=document.getElementById(keep.id);if(n){if((n.tagName==='INPUT'&&n.type!=='checkbox')||n.tagName==='TEXTAREA')n.value=keep.v;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(_){}}}}
+function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
+const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+
+/* ---------- Dialog ---------- */
+let cur=null;
+function modal(title,body,onSave,onDel){$('#mt').textContent=title;$('#mb').innerHTML=body;const d=$('#mdel');d.hidden=!onDel;d.textContent='Löschen';d.dataset.arm='';cur={onSave,onDel};$('#ov').classList.add('on');setTimeout(()=>{const f=$('#mb').querySelector('input:not([type=checkbox]),textarea');f&&f.focus()},30)}
+function close(){$('#ov').classList.remove('on');cur=null}
+$('#mx').addEventListener('click',close);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)close()});
+$('#mdel').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Wirklich löschen?';return}cur&&cur.onDel&&cur.onDel();close()});
+$('#mf').addEventListener('submit',e=>{e.preventDefault();if(!cur)return;const fd=new FormData(e.target);if(cur.onSave(fd)!==false)close()});
+const fld=(l,inner)=>`<label class="fld"><span>${l}</span>${inner}</label>`;
+const inp=(n,v,ex='')=>`<input name="${n}" value="${esc(v)}" ${ex}>`;
+const g=(fd,k)=>String(fd.get(k)||'').trim();
+
+function evForm(e,d){const n=!e;e=e||{datum:d||sel,wer:flt==='alle'?pers().map(p=>p.k):[flt],wdh:'keine'};
+  modal(n?'Neuer Termin':'Termin bearbeiten',fld('Was?',inp('titel',e.titel,'required placeholder="z. B. Zahnarzt"'))+`<div class="two">${fld('Datum',inp('datum',e.datum,'type="date" required'))}${fld('bis (mehrtägig)',inp('bis',e.bis,'type="date"'))}</div>
+  <label class="cb"><input type="checkbox" name="ganz" ${e.ganz?'checked':''}> ganztägig</label><div class="two">${fld('Beginn',inp('zeit',e.zeit,'type="time"'))}${fld('Ende',inp('ende',e.ende,'type="time"'))}</div>
+  <div class="fld"><span>Wer? (mehrere = gemeinsamer Termin)</span>${picks(e.wer||[])}</div>${fld('Ort',inp('ort',e.ort))}
+  ${fld('Wiederholen',`<select name="wdh">${[['keine','nie'],['woche','jede Woche'],['monat','jeden Monat'],['jahr','jedes Jahr (z. B. Geburtstag)']].map(([k,l])=>`<option value="${k}" ${e.wdh===k?'selected':''}>${l}</option>`).join('')}</select>`)}${fld('Notiz',`<textarea name="notiz" style="min-height:70px">${esc(e.notiz)}</textarea>`)}`,
+  fd=>{const o={id:e.id,titel:g(fd,'titel'),datum:g(fd,'datum'),bis:g(fd,'bis'),ganz:fd.has('ganz'),zeit:g(fd,'zeit'),ende:g(fd,'ende'),wer:fd.getAll('wer'),ort:g(fd,'ort'),wdh:g(fd,'wdh')||'keine',notiz:g(fd,'notiz')};if(!o.titel||!isDate(o.datum))return false;if(o.bis&&o.bis<o.datum)o.bis='';put('termine',o);sel=o.datum},n?null:()=>del('termine',e.id))}
+function auForm(a,pre){const n=!a;a=a||{wer:flt!=='alle'?flt:pers()[0].k,von:sel,bis:sel,status:'beantragt',beantragtAm:today(),...(pre||{})};
+  modal(n?'Urlaub beim Arbeitgeber':'Urlaub ändern',fld('Wer?',`<select name="wer" required>${persOpts(a.wer,'')}</select>`)+`<div class="two">${fld('Erster Urlaubstag',inp('von',a.von,'type="date" required'))}${fld('Letzter Urlaubstag',inp('bis',a.bis,'type="date" required'))}</div>`+
+  fld('Status',`<select name="status">${STAT.map(([k,l])=>`<option value="${k}" ${(a.status||'geplant')===k?'selected':''}>${l}</option>`).join('')}</select>`)+`<div class="two">${fld('Beantragt am',inp('beantragtAm',a.beantragtAm,'type="date"'))}${fld('Genehmigt am',inp('genehmigtAm',a.genehmigtAm,'type="date"'))}</div>`+fld('Notiz (z. B. Vertretung, Antragsnummer)',inp('notiz',a.notiz))+`<p class="mut">Die Arbeitstage (Mo–Fr ohne Feiertage NRW) werden automatisch gezählt.</p>`,
+  fd=>{const o={id:a.id,wer:g(fd,'wer'),von:g(fd,'von'),bis:g(fd,'bis'),status:g(fd,'status')||'geplant',beantragtAm:g(fd,'beantragtAm'),genehmigtAm:g(fd,'genehmigtAm'),notiz:g(fd,'notiz')};if(!o.wer||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;if(o.status==='genehmigt'&&!o.genehmigtAm)o.genehmigtAm=today();put('arbeitsurlaub',o)},n?null:()=>del('arbeitsurlaub',a.id))}
+function remForm(r){const n=!r;r=r||{};modal(n?'Neue Erinnerung':'Erinnerung bearbeiten',fld('Woran erinnern?',inp('text',r.text,'required placeholder="z. B. Kfz-Versicherung kündigen"'))+`<div class="two">${fld('Fällig am',inp('faellig',r.faellig,'type="date"'))}${fld('Für wen?',`<select name="wer">${persOpts(r.wer||'')}</select>`)}</div>`,
+  fd=>{if(!g(fd,'text'))return false;put('erinnerungen',{...r,text:g(fd,'text'),faellig:g(fd,'faellig'),wer:g(fd,'wer'),erledigt:!!r.erledigt})},n?null:()=>del('erinnerungen',r.id))}
+function noteForm(x){const n=!x;x=x||{};modal(n?'Neue Notiz':'Notiz bearbeiten',fld('Titel',inp('titel',x.titel))+fld('Text',`<textarea name="text" rows="8">${esc(x.text)}</textarea>`)+`<label class="cb"><input type="checkbox" name="pin" ${x.angeheftet?'checked':''}> auf der Übersicht anheften</label>`,
+  fd=>{if(!g(fd,'titel')&&!g(fd,'text'))return false;put('notizen',{...x,titel:g(fd,'titel'),text:String(fd.get('text')||''),angeheftet:fd.has('pin'),ts:Date.now()})},n?null:()=>del('notizen',x.id))}
+function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Kontakt bearbeiten',fld('Name',inp('name',c.name,'required placeholder="z. B. Hausarzt Dr. …"'))+fld('Kategorie',`<select name="kat">${KAT.map(k=>`<option ${c.kat===k?'selected':''}>${k}</option>`).join('')}</select>`)+`<div class="two">${fld('Telefon',inp('tel',c.tel,'type="tel"'))}${fld('2. Telefon',inp('tel2',c.tel2,'type="tel"'))}</div>`+fld('E-Mail',inp('mail',c.mail,'type="email"'))+fld('Adresse',`<textarea name="adr" style="min-height:70px">${esc(c.adr)}</textarea>`)+fld('Notiz (z. B. Sprechzeiten)',inp('notiz',c.notiz)),
+  fd=>{if(!g(fd,'name'))return false;put('kontakte',{id:c.id,name:g(fd,'name'),kat:g(fd,'kat'),tel:g(fd,'tel'),tel2:g(fd,'tel2'),mail:g(fd,'mail'),adr:g(fd,'adr'),notiz:g(fd,'notiz')})},n?null:()=>del('kontakte',c.id))}
+function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
+  modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
+  fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
+function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+dataSect(),
+  fd=>{const out=l.map((p,i)=>({...p,name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;put('familie',{id:'personen',list:out})})}
+function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familienplaner//Urlaub//DE','BEGIN:VEVENT','UID:'+u.id+'@familienplaner','DTSTAMP:'+f(new Date())+'T000000Z','DTSTART;VALUE=DATE:'+f(a),'DTEND;VALUE=DATE:'+f(e),'SUMMARY:'+x(u.titel),'LOCATION:'+x(u.ziel),'DESCRIPTION:'+x('Mit: '+(u.teilnehmer||[]).map(pName).join(', ')),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
+let fT;const flash=t=>{cpyMsg=t;render();clearTimeout(fT);fT=setTimeout(()=>{cpyMsg='';render()},3500)};
+const copy=(txt,ok)=>{try{navigator.clipboard.writeText(txt).then(()=>flash(ok),()=>flash('Kopieren nicht möglich.'))}catch(_){flash('Kopieren nicht möglich.')}};
+
+
+function dataSect(){return `<div class="sect"><h3>Daten</h3><p class="mut">${store&&store.mode==='firebase'?'Eure Daten liegen gemeinsam in Firebase. ':'Die Daten liegen nur in diesem Browser. '}Eine Sicherung ist eine Datei mit allen Einträgen, die du später wieder einspielen kannst.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn g s" data-x="export">Sicherung herunterladen</button><label class="btn g s" style="display:inline-flex;align-items:center">Sicherung einspielen<input type="file" accept="application/json,.json" data-x="import" hidden></label>${store&&store.mode==='firebase'&&store.user?'<button type="button" class="btn g s" data-x="logout">Abmelden</button>':''}</div><p class="mut" id="xmsg" role="status"></p></div>`}
+function exportData(){const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+async function importData(file){const j=JSON.parse(await file.text()),d=j.daten||j;let n=0;for(const c of COLS){if(!Array.isArray(d[c]))continue;for(const o of d[c]){if(o&&typeof o==='object'&&o.id){await put(c,o,true);n++}}}render();return n}
+$('#mb').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;if(b.dataset.x==='export')exportData();if(b.dataset.x==='logout'){close();store&&store.logout&&store.logout()}});
+$('#mb').addEventListener('change',async e=>{const i=e.target;if(i.dataset.x!=='import'||!i.files[0])return;const m=$('#xmsg');try{const n=await importData(i.files[0]);m.textContent=n+' Einträge eingespielt.'}catch(err){m.textContent='Die Datei konnte nicht gelesen werden.'}i.value=''});
+
+/* ---------- Ereignisse ---------- */
+const M=$('#main');
+const tripMut=(id,fn)=>{const u=get('urlaub',id);if(!u)return;const o=JSON.parse(JSON.stringify(u));fn(o);setLocal('urlaub',id,o);put('urlaub',o);render()};
+const posten=o=>{o.budget=o.budget&&!Array.isArray(o.budget)?o.budget:{posten:Array.isArray(o.budget)?o.budget:[]};return o.budget.posten=Array.isArray(o.budget.posten)?o.budget.posten:[]};
+M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,k=b.dataset.k;
+  if(a==='login'){store&&store.login&&store.login().catch(()=>status('Anmeldung abgebrochen'))}
+  else if(a==='logout'){store&&store.logout&&store.logout()}
+  else if(a==='newEv')evForm(null,b.dataset.d);
+  else if(a==='ev')evForm(get('termine',id));
+  else if(a==='day'){sel=b.dataset.d;const x=pd(sel);if(x.getMonth()!==calM.getMonth()||x.getFullYear()!==calM.getFullYear())calM=new Date(x.getFullYear(),x.getMonth(),1);render()}
+  else if(a==='dayGo'||a==='dayM'){sel=b.dataset.d;const x=pd(sel);calM=new Date(x.getFullYear(),x.getMonth(),1);calV='monat';go('kalender')}
+  else if(a==='mon'){const n=+b.dataset.n;if(n===0){calM=new Date(now.getFullYear(),now.getMonth(),1);sel=today()}else calM=new Date(calM.getFullYear(),calM.getMonth()+n,1);render()}
+  else if(a==='calV'){calV=k;if(k==='jahr')yr=calM.getFullYear();render()}
+  else if(a==='yr'){yr+=+b.dataset.n;render()}
+  else if(a==='flt'){flt=k;render()}
+  else if(a==='wk'){const n=+b.dataset.n;wk=n?addD(wk,n):monday(new Date());render()}
+  else if(a==='toShop')toShop();
+  else if(a==='shop'){const x=get('einkauf',id);x&&put('einkauf',{...x,erledigt:!x.erledigt})}
+  else if(a==='shopDel')del('einkauf',id);
+  else if(a==='shopClear')S.einkauf.filter(x=>x.erledigt).forEach(x=>del('einkauf',x.id));
+  else if(a==='shopCopy')copy('Einkaufszettel\n'+S.einkauf.filter(x=>!x.erledigt).map(x=>'- '+x.text).join('\n'),'Kopiert.');
+  else if(a==='rem'){const r=get('erinnerungen',id);r&&put('erinnerungen',{...r,erledigt:!r.erledigt})}
+  else if(a==='remEdit')remForm(get('erinnerungen',id));
+  else if(a==='remNew')remForm();
+  else if(a==='remClear')S.erinnerungen.filter(r=>r.erledigt).forEach(r=>del('erinnerungen',r.id));
+  else if(a==='noteNew')noteForm();
+  else if(a==='note')noteForm(get('notizen',id));
+  else if(a==='ctNew')ctForm();
+  else if(a==='ct')ctForm(get('kontakte',id));
+  else if(a==='au')auForm(get('arbeitsurlaub',id));
+  else if(a==='auNew')auForm(null,b.dataset.d?{von:b.dataset.d,bis:b.dataset.d}:null);
+  else if(a==='auFor'){const u=get('urlaub',id);u&&auForm(null,{wer:k,von:u.von,bis:endOf(u),notiz:u.titel||''})}
+  else if(a==='auY'){auY+=+b.dataset.n;render()}
+  else if(a==='tripNew')tripNew();
+  else if(a==='tripGo'){trip=id;const u=get('urlaub',id);if(u&&isDate(u.von))tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);go('urlaub')}
+  else if(a==='tripSel'){trip=id;render();if(innerWidth<900){const d=M.querySelector('.split.side>section');d&&d.scrollIntoView({block:'start'})}}
+  else if(a==='tripClose'){trip=null;render()}
+  else if(a==='tl'){const n=+b.dataset.n,s=innerWidth<640?1:3;tlS=n?new Date(tlS.getFullYear(),tlS.getMonth()+n*s,1):new Date(now.getFullYear(),now.getMonth(),1);render()}
+  else if(a==='tTab'){tTab=k;render()}
+  else if(a==='packF'){packF=k;render()}
+  else if(a==='tripCol')tripMut(id,o=>{o.farbe=k});
+  else if(a==='tripChk'||a==='tripDel')tripMut(id,o=>{const i=+b.dataset.i,arr=k==='budget'?posten(o):(o[k]=Array.isArray(o[k])?o[k]:[]);if(a==='tripDel')arr.splice(i,1);else if(arr[i])arr[i].erledigt=!arr[i].erledigt});
+  else if(a==='tripTpl')tripMut(id,o=>{if(k==='budget'){const B=posten(o),h=new Set(B.map(x=>x.text));STD_BUD.forEach(t=>{if(!h.has(t))B.push({text:t,geplant:'',ist:''})})}else{const L=o[k]=Array.isArray(o[k])?o[k]:[],h=new Set(L.map(x=>x.text));(k==='packliste'?STD_PACK:STD_AUFG).forEach(t=>{if(!h.has(t))L.push(k==='packliste'?{text:t,person:'',erledigt:false}:{text:t,faellig:'',person:'',erledigt:false})})}});
+  else if(a==='ics'){const u=get('urlaub',id);if(u&&isDate(u.von))copy(ics(u),'Kopiert. In eine .ics-Datei einfügen und in Google- oder Apple-Kalender importieren.')}
+  else if(a==='tripDelete'){if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Wirklich löschen?';return}trip=null;del('urlaub',id);render()}
+});
+M.addEventListener('submit',e=>{const f=e.target;e.preventDefault();const fd=new FormData(f),t=String(fd.get('t')||'').trim();if(!t)return;const ti=f.querySelector('input[name=t]');ti.value='';ti.focus();
+  if(f.dataset.form==='shop')put('einkauf',{text:t,erledigt:false,ts:Date.now()});
+  else if(f.dataset.form==='budget'){const gv=String(fd.get('g')||'').replace(',','.').trim();tripMut(f.dataset.id,o=>{posten(o).push({text:t,geplant:gv===''?'':Number(gv)||0,ist:''})})}
+  else if(f.dataset.form==='trip'){const k=f.dataset.k;tripMut(f.dataset.id,o=>{o[k]=(Array.isArray(o[k])?o[k]:[]).concat(k==='aufgaben'?{text:t,faellig:String(fd.get('f')||''),person:String(fd.get('p')||''),erledigt:false}:{text:t,person:String(fd.get('p')||''),erledigt:false})})}});
+M.addEventListener('change',e=>{const i=e.target;if(i.dataset.m)saveWeek();
+  if(i.dataset.tn!==undefined&&trip){const u=get('urlaub',trip);if(!u)return;const s=new Set(u.teilnehmer||[]);i.checked?s.add(i.dataset.tn):s.delete(i.dataset.tn);tripMut(trip,o=>{o.teilnehmer=pers().map(p=>p.k).filter(k=>s.has(k))})}
+  if(i.dataset.tf==='von'||i.dataset.tf==='bis')render()});
+M.addEventListener('input',e=>{const i=e.target;if(i.id==='ksuche'){q=i.value;render();return}
+  if(trip&&(i.dataset.tf||i.dataset.bud)){const u=get('urlaub',trip);if(!u)return;const o=JSON.parse(JSON.stringify(u));
+    if(i.dataset.tf)o[i.dataset.tf]=i.value;else{const[n,k]=i.dataset.bud.split(':'),P=posten(o);if(P[+n])P[+n][k]=k==='text'?i.value:(i.value===''?'':Number(i.value))}
+    saveSoon('urlaub',o);if(i.dataset.tf!=='notizen'&&i.type!=='date')render()}});
+function saveWeek(){const id=wkId(wk),old=get('essen',id),tage={};for(let i=0;i<7;i++){const gg=$('#m-g-'+i),zz=$('#m-z-'+i);if(!gg)return;const gv=gg.value.trim(),zv=zz.value.trim();if(gv||zv)tage[i]={gericht:gv,zutaten:zv}}
+  if(old&&JSON.stringify(old.tage||{})===JSON.stringify(tage))return;put('essen',{id,woche:id,tage},true)}
+function toShop(){saveWeek();const id=wkId(wk),doc=get('essen',id),tg=doc&&doc.tage||{};const have=new Set(S.einkauf.filter(x=>!x.erledigt).map(x=>String(x.text).toLowerCase()));
+  const items=[];Object.values(tg).forEach(x=>String(x&&x.zutaten||'').split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).forEach(s=>{if(!have.has(s.toLowerCase())){have.add(s.toLowerCase());items.push(s)}}));
+  items.forEach((s,i)=>put('einkauf',{text:s,erledigt:false,ts:Date.now()+i},true));shopMsg=items.length?`${items.length} Zutaten hinzugefügt`:'Nichts Neues hinzuzufügen';render();setTimeout(()=>{shopMsg='';if(tab==='essen')render()},3000)}
+$('#fam').addEventListener('click',famForm);
+
+/* ---------- Start ---------- */
+route();
+createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);render()},(st,e)=>{
+  state=st;
+  if(st==='ok')status(store?store.label:'Gespeichert');
+  else if(st==='login')status('Bitte anmelden');
+  else if(st==='denied')status('Kein Zugriff für dieses Konto');
+  else status('Verbindung gestört – Änderungen evtl. nicht gespeichert');
+  render()}).then(s=>{store=s;if(state==='ok'||state==='lade')status(s.label);render()});

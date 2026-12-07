@@ -1,0 +1,73 @@
+// Speicher für den Familienplaner.
+// Zwei Varianten mit derselben Schnittstelle:
+//  - lokal:    Daten bleiben im Browser dieses Geräts (localStorage)
+//  - firebase: Daten liegen in Firestore, alle angemeldeten Familienmitglieder sehen dieselben Daten live
+import { CONFIG } from './config.js';
+
+export const COLS = ['termine','essen','einkauf','notizen','erinnerungen','kontakte','urlaub','arbeitsurlaub','familie'];
+const FIREBASE_VERSION = '13.4.0';
+
+// onData(sammlung, liste) wird bei jeder Änderung aufgerufen.
+// onState(zustand, fehler) meldet: 'ok', 'login' (Anmeldung nötig), 'denied' (Konto nicht freigeschaltet), 'error'.
+export async function createStore(onData, onState) {
+  const fb = CONFIG.firebase || {};
+  if (fb.apiKey && fb.projectId) {
+    try { return await firebaseStore(onData, onState); }
+    catch (e) { console.error(e); onState('error', e); }
+  }
+  return localStore(onData, onState);
+}
+
+function localStore(onData, onState) {
+  const KEY = 'familienplaner-v1';
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { raw = {}; }
+  const S = {};
+  COLS.forEach(c => { S[c] = Array.isArray(raw[c]) ? raw[c] : []; });
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { onState('error', e); } };
+  setTimeout(() => { COLS.forEach(c => onData(c, S[c].slice())); onState('ok'); }, 0);
+  return {
+    mode: 'lokal',
+    label: 'Nur auf diesem Gerät gespeichert',
+    async put(c, id, body, quiet) {
+      const a = S[c], i = a.findIndex(x => x.id === id), v = { ...body, id };
+      if (i >= 0) a[i] = v; else a.push(v);
+      save(); if (!quiet) onData(c, a.slice());
+    },
+    async del(c, id) { S[c] = S[c].filter(x => x.id !== id); save(); onData(c, S[c].slice()); }
+  };
+}
+
+async function firebaseStore(onData, onState) {
+  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')
+  ]);
+  const app = initializeApp(CONFIG.firebase);
+  const auth = A.getAuth(app);
+  const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache() });
+  const fam = CONFIG.familie || 'familie';
+  const col = c => F.collection(db, 'planer', fam, c);
+  let unsubs = [];
+  const store = {
+    mode: 'firebase',
+    label: 'Verbinde …',
+    user: null,
+    login: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
+    logout: () => A.signOut(auth),
+    async put(c, id, body) { await F.setDoc(F.doc(col(c), id), body); },
+    async del(c, id) { await F.deleteDoc(F.doc(col(c), id)); }
+  };
+  A.onAuthStateChanged(auth, user => {
+    unsubs.forEach(f => f()); unsubs = [];
+    store.user = user;
+    if (!user) { store.label = 'Bitte anmelden'; COLS.forEach(c => onData(c, [])); onState('login'); return; }
+    store.label = 'Gemeinsam gespeichert · ' + (user.email || '');
+    let denied = false;
+    COLS.forEach(c => unsubs.push(F.onSnapshot(col(c),
+      snap => { onData(c, snap.docs.map(d => ({ ...d.data(), id: d.id }))); if (!denied) onState('ok'); },
+      err => { if (err && err.code === 'permission-denied') { denied = true; onState('denied', err); } else onState('error', err); }
+    )));
+  });
+  return store;
+}
