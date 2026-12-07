@@ -7,9 +7,9 @@ export const CONFIG = {
 
   // Aus der Firebase-Konsole kopieren: Projekteinstellungen > Allgemein > Deine Apps > SDK-Konfiguration
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    appId: ''
+    apiKey: 'AIzaSyDmIbCUs6Jb0BTsr1cf-6F48KtY1l-mPXg',
+    authDomain: 'familienplaner-ae2f5.firebaseapp.com',
+    projectId: 'familienplaner-ae2f5',
+    appId: '1:288612428343:web:ddb453fc1a7bb827c1adb2'
   }
 };
