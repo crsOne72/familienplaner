@@ -58,12 +58,36 @@ async function firebaseStore(onData, onState) {
     async put(c, id, body) { await F.setDoc(F.doc(col(c), id), body); },
     async del(c, id) { await F.deleteDoc(F.doc(col(c), id)); }
   };
+  // Einmalige Übernahme: Was vor der Firebase-Einrichtung nur lokal in diesem Browser gespeichert war,
+  // wird beim ersten Anmelden hochgeladen. Einträge, die es in Firebase schon gibt, bleiben unverändert.
+  // Die lokale Kopie bleibt als Sicherung im Browser liegen.
+  async function migrateLocal() {
+    const KEY = 'familienplaner-v1', DONE = 'familienplaner-v1-uebernommen';
+    if (localStorage.getItem(DONE)) return;
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return; }
+    let n = 0;
+    for (const c of COLS) {
+      const list = Array.isArray(raw[c]) ? raw[c].filter(x => x && x.id) : [];
+      if (!list.length) continue;
+      const have = new Set((await F.getDocsFromServer(col(c))).docs.map(d => d.id));
+      for (const x of list) {
+        if (have.has(x.id)) continue;
+        const { id, ...body } = x;
+        await F.setDoc(F.doc(col(c), String(id)), body); n++;
+      }
+    }
+    localStorage.setItem(DONE, new Date().toISOString());
+    if (n) console.info(`${n} lokale Einträge nach Firebase übernommen`);
+  }
+
   A.onAuthStateChanged(auth, user => {
     unsubs.forEach(f => f()); unsubs = [];
     store.user = user;
     if (!user) { store.label = 'Bitte anmelden'; COLS.forEach(c => onData(c, [])); onState('login'); return; }
     store.label = 'Gemeinsam gespeichert · ' + (user.email || '');
     let denied = false;
+    migrateLocal().catch(e => console.error('Übernahme lokaler Daten', e));
     COLS.forEach(c => unsubs.push(F.onSnapshot(col(c),
       snap => { onData(c, snap.docs.map(d => ({ ...d.data(), id: d.id }))); if (!denied) onState('ok'); },
       err => { if (err && err.code === 'permission-denied') { denied = true; onState('denied', err); } else onState('error', err); }

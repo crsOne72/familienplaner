@@ -1,6 +1,6 @@
 # Familienplaner
 
-Ein Familienplaner im Stil eines Karohefts: Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen und wichtige Kontakte.
+Ein ruhiger, heller Familienplaner in Schwarz, Weiß und Orange: Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen und wichtige Kontakte.
 
 Der Planer ist reines HTML, CSS und JavaScript ohne Build-Schritt. Er läuft direkt über GitHub Pages. Gemeinsame Daten liegen in Firebase (Firestore), angemeldet wird mit Google.
 
@@ -41,11 +41,13 @@ Hinweis: Mit einem kostenlosen GitHub-Konto funktioniert GitHub Pages nur für *
 1. [console.firebase.google.com](https://console.firebase.google.com) öffnen und mit deinem Google-Konto anmelden.
 2. **Projekt erstellen**, z. B. „familienplaner“. Google Analytics wird nicht gebraucht.
 3. **Anmeldung einschalten:** Links **Build > Authentication > Jetzt starten**, dann bei den Anbietern **Google** aktivieren und speichern.
-4. **Eigene Seite erlauben:** In **Authentication > Einstellungen > Autorisierte Domains** die Domain `<dein-github-name>.github.io` hinzufügen.
+4. **Eigene Seite erlauben:** In **Authentication > Einstellungen > Autorisierte Domains** die Domain `crsone72.github.io` hinzufügen.
 5. **Datenbank anlegen:** **Build > Firestore Database > Datenbank erstellen**. Standort `europe-west3 (Frankfurt)`, Modus „Produktion“.
 6. **Zugriff festlegen:** In Firestore auf den Reiter **Regeln** gehen, den Inhalt von `firestore.rules` hineinkopieren, die E-Mail-Adressen eurer Familie eintragen und **Veröffentlichen** klicken.
 7. **Zugangsdaten holen:** Zahnrad > **Projekteinstellungen > Allgemein**, unten bei „Deine Apps“ auf das Web-Symbol `</>` klicken, einen Namen vergeben (Hosting nicht anhaken). Aus dem angezeigten `firebaseConfig` die Werte `apiKey`, `authDomain`, `projectId` und `appId` in `js/config.js` eintragen.
 8. Änderungen ins Repository hochladen. Fertig: Beim Öffnen fragt der Planer nach der Google-Anmeldung.
+
+**Was vorher nur lokal eingetragen war, geht nicht verloren:** Meldet man sich auf einem Gerät zum ersten Mal an, lädt der Planer die bisher nur in diesem Browser gespeicherten Einträge einmalig nach Firebase hoch. Einträge, die es dort schon gibt, bleiben unverändert. Die lokale Kopie bleibt als Sicherung im Browser.
 
 Der `apiKey` darf im öffentlichen Code stehen. Er ist kein Passwort, den Zugriff regeln allein die Firestore-Regeln aus Schritt 6.
 
