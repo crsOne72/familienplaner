@@ -118,6 +118,7 @@ nav a.has-ico{display:flex;align-items:center;gap:11px}
 .bnav .has-ico{flex-direction:column;gap:3px}
 .bnav .ico{width:22px;height:22px}
 .pop .has-ico{display:flex!important;align-items:center;gap:10px}
+@media print{.btn.has-ico,.ib.has-ico{display:none}}
 .done{text-decoration:line-through;color:var(--mut)}
 .grow{flex:1;padding-top:8px;overflow-wrap:anywhere}
 .late{color:var(--hol)}
