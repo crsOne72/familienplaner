@@ -20,6 +20,7 @@ const I={
   erledigt:['<circle cx="12" cy="12" r="8.5"/>','<path d="M8 12.3l2.7 2.7L16 9.5"/>'],
   sicherung:['<path d="M7.5 18.5H7a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.8-1 4.3 4.3 0 0 1 .3 9h-1"/>','<path d="M12 20.5V12M9.5 14.5L12 12l2.5 2.5"/>'],
   suchen:['<circle cx="10.5" cy="10.5" r="6.5"/>','<path d="M15.5 15.5l5 5"/>'],
+  mehr:['<circle cx="5.5" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>','<circle cx="12" cy="12" r="1.2"/>'],
   haken:['','<path d="M6 12.5l4 4L18 8"/>']
 };
 const DEFS='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'+
@@ -36,7 +37,8 @@ const TAB={uebersicht:1,kalender:1,urlaub:1,essen:1,einkauf:1,merkzettel:1,konta
 function addIcon(el,name,opts){el.dataset.ico=name;el.insertAdjacentHTML('afterbegin',icon(name,opts&&opts.marker));el.classList.add('has-ico')}
 function deco(root){
   // Menü (Seitenleiste, Handy-Leisten): Links auf #bereich
-  for(const a of root.querySelectorAll('nav a[href^="#"]:not([data-ico])')){const k=a.getAttribute('href').slice(1);if(TAB[k])addIcon(a,k)}
+  for(const a of root.querySelectorAll('nav a[href^="#"]:not([data-ico]),#pop a[href^="#"]:not([data-ico])')){const k=a.getAttribute('href').slice(1);if(TAB[k])addIcon(a,k)}
+  for(const b of root.querySelectorAll('#bnav [data-pop]:not([data-ico])'))addIcon(b,'mehr');
   const fam=document.getElementById('fam');if(fam&&!fam.dataset.ico)addIcon(fam,'familie');
   // Knöpfe „+ …“
   for(const b of root.querySelectorAll('.btn:not([data-ico])')){

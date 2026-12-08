@@ -265,3 +265,5 @@ nav a.has-ico{display:flex;align-items:center;gap:11px}
 .chk.has-ico{display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:899px){nav a.has-ico{gap:7px}}
 @media(min-width:900px){.shell{grid-template-columns:244px minmax(0,1fr)}}
+.bnav .has-ico{flex-direction:column;gap:3px}
+.bnav .ico{width:22px;height:22px}
