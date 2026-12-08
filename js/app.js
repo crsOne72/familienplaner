@@ -190,7 +190,11 @@ function tlRange(){const t=now,st=new Date(t.getFullYear(),t.getMonth()-3,1);let
   [...S.urlaub,...S.arbeitsurlaub].forEach(o=>{if(isDate(o.von)){const e=pd(endOf(o)),x=new Date(e.getFullYear(),e.getMonth()+2,1);if(x>en&&x.getFullYear()<t.getFullYear()+6)en=x}});
   if(tlS<st)return [new Date(tlS.getFullYear(),tlS.getMonth(),1),en];return [st,en]}
 function tlFix(){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX(),st=pd(sc.dataset.st);
-  sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX}}
+  sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX};
+  // Mit Maus oder Stift ziehen wie mit dem Finger (Finger scrollt der Browser selbst).
+  let dr=null;sc.onpointerdown=e=>{if(e.pointerType==='touch'||e.button!==0)return;dr={x:e.clientX,l:sc.scrollLeft,m:false,id:e.pointerId}};
+  sc.onpointermove=e=>{if(!dr||e.pointerId!==dr.id)return;if(!(e.buttons&1)){if(dr.m)sc.classList.remove('drag');dr=null;return}const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;sc.setPointerCapture(dr.id);sc.classList.add('drag')}if(dr.m)sc.scrollLeft=dr.l-dx};
+  sc.onpointerup=sc.onpointercancel=()=>{if(dr&&dr.m){sc.classList.remove('drag');const st=e=>{e.stopPropagation();e.preventDefault()};sc.addEventListener('click',st,{capture:true,once:true});setTimeout(()=>sc.removeEventListener('click',st,true),50)}dr=null}}
 function tlGo(n){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX();
   if(n)sc.scrollBy({left:n*30*PX*(innerWidth<640?1:2),behavior:'smooth'});else{const st=pd(sc.dataset.st);sc.scrollTo({left:Math.max(0,dayDiff(ds(st),today())-7)*PX,behavior:'smooth'})}}
 function timeline(){const [st,en]=tlRange(),PX=tlPX(),N=dayDiff(ds(st),ds(en)),W=N*PX,pct=d=>dayDiff(ds(st),d)/N*100,t=today();
@@ -203,11 +207,11 @@ function timeline(){const [st,en]=tlRange(),PX=tlPX(),N=dayDiff(ds(st),ds(en)),W
   for(let i=0;i<N;i++){const d=ds(addD(st,i)),h=holOn(d);if(h)fe+=`<i class="ho" style="left:${(i+.5)/N*100}%" title="${h}, ${fmtK(d)}"></i>`}
   let rows=`<div class="who"></div><div class="tlm">${ms}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
   for(const p of pers()){let b='';
-    if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei</span></span>`});
+    if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei · Ferien</span></span>`});
     S.urlaub.forEach(u=>{if(!isDate(u.von)||!(u.teilnehmer||[]).includes(p.k))return;const c=clip(u.von,endOf(u));if(c)b+=`<button type="button" class="tb trip${u.id===trip?' on':''}" data-act="tripSel" data-id="${esc(u.id)}" style="--c:${tripCol(u)};left:${c[0]}%;width:${c[1]}%" title="${esc(u.titel)}: ${fmtK(u.von)} – ${fmtK(endOf(u))}"><span>${esc(u.titel||u.ziel||'Reise')}</span></button>`});
-    S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au${a.status==='genehmigt'?' ok':''}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>Urlaub ${esc(a.status||'geplant')}</span></button>`});
+    S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au st-${a.status==='genehmigt'?'ok':a.status==='beantragt'?'req':'pl'}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>${a.status==='genehmigt'?'✓ genehmigt':a.status==='beantragt'?'? beantragt':'geplant'}</span></button>`});
     rows+=`<div class="who"><i style="--c:${col(p.col)}"></i>${esc(p.name)}</div><div class="lane">${we}${nw}${b}</div>`}
-  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-au"></i>Urlaub beantragt oder geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
+  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-req"></i>Urlaub beantragt</span><span><i class="k-au"></i>Urlaub geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
   return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tlsc" data-st="${ds(st)}" tabindex="0" aria-label="Zeitleiste, seitwärts scrollbar"><div class="tl" style="grid-template-columns:var(--tlw) ${W}px">${rows}</div></div><p class="mut tlh">Zum Blättern seitwärts wischen oder scrollen.</p>${lg}</section>`}
 
 function auSection(){const Y=String(auY),list=S.arbeitsurlaub.filter(a=>isDate(a.von)&&(a.von.slice(0,4)===Y||endOf(a).slice(0,4)===Y)).sort((a,b)=>a.von.localeCompare(b.von));
@@ -274,7 +278,9 @@ function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="
   tlFix()}
 function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();bnav();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
+// Nur bei echter Breitenänderung neu zeichnen: Auf dem Handy löst schon das Ein- und Ausblenden der
+// Adressleiste beim Wischen ein resize aus, und ein Neuzeichnen würde die Wischbewegung abbrechen.
+let rz,rzW=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(innerWidth===rzW)return;rzW=innerWidth;if(tab==='urlaub')render()},200)});
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 
 /* ---------- Dialog ---------- */
