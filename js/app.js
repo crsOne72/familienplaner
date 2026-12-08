@@ -185,7 +185,7 @@ function vMerk(){const o=S.erinnerungen.filter(r=>!r.erledigt).sort(byF),d=S.eri
 /* ---------- Urlaub ---------- */
 // Zeitleiste: ein langer, seitwärts scrollbarer Streifen; die Namensspalte bleibt stehen.
 // tlD = Scrollposition in Tagen ab Streifenbeginn (null: zu tlS springen).
-const tlPX=()=>innerWidth<640?7:11;
+const tlPX=()=>innerWidth<640?24:28; // Breite eines Tages in px
 function tlRange(){const t=now,st=new Date(t.getFullYear(),t.getMonth()-3,1);let en=new Date(t.getFullYear(),t.getMonth()+19,1);
   [...S.urlaub,...S.arbeitsurlaub].forEach(o=>{if(isDate(o.von)){const e=pd(endOf(o)),x=new Date(e.getFullYear(),e.getMonth()+2,1);if(x>en&&x.getFullYear()<t.getFullYear()+6)en=x}});
   if(tlS<st)return [new Date(tlS.getFullYear(),tlS.getMonth(),1),en];return [st,en]}
@@ -202,17 +202,17 @@ function timeline(){const [st,en]=tlRange(),PX=tlPX(),N=dayDiff(ds(st),ds(en)),W
   let we='';for(let i=0;i<N;i++){const w=addD(st,i).getDay();if(w===0||w===6)we+=`<i class="we" style="left:${i/N*100}%;width:${100/N}%"></i>`}
   const inR=t>=ds(st)&&t<ds(en),nw=inR?`<i class="today" style="left:${pct(t)}%;width:${100/N}%"></i>`:'';
   let ms='';for(let d=new Date(st);d<en;d=new Date(d.getFullYear(),d.getMonth()+1,1)){ms+=`<span style="left:${pct(ds(d))}%">${MON[d.getMonth()]}${d.getMonth()===0||+d===+st?' '+d.getFullYear():''}</span>`}
-  if(inR)ms+=`<b class="tdy" style="left:${pct(t)+50/N}%">heute</b>`;
   let fe='';FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)fe+=`<span class="tb fe" style="left:${c[0]}%;width:${c[1]}%" title="${f[0]}: ${fmtK(f[1])} – ${fmtK(f[2])}"><span>${f[0]}</span></span>`});
   for(let i=0;i<N;i++){const d=ds(addD(st,i)),h=holOn(d);if(h)fe+=`<i class="ho" style="left:${(i+.5)/N*100}%" title="${h}, ${fmtK(d)}"></i>`}
-  let rows=`<div class="who"></div><div class="tlm">${ms}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
+  let dr='';for(let i=0;i<N;i++){const x=addD(st,i),d=ds(x),w=x.getDay();dr+=`<span class="dd${w===0||w===6?' we':''}${holOn(d)?' ho':''}${d===t?' now':''}${x.getDate()===1?' m1':''}" style="left:${i*PX}px;width:${PX}px" title="${fmt(d)}${holOn(d)?', '+holOn(d):''}"><b>${x.getDate()}</b><i>${WD[w]}</i></span>`}
+  let rows=`<div class="who"></div><div class="tlm">${ms}</div><div class="who"></div><div class="tld">${dr}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
   for(const p of pers()){let b='';
     if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei · Ferien</span></span>`});
     S.urlaub.forEach(u=>{if(!isDate(u.von)||!(u.teilnehmer||[]).includes(p.k))return;const c=clip(u.von,endOf(u));if(c)b+=`<button type="button" class="tb trip${u.id===trip?' on':''}" data-act="tripSel" data-id="${esc(u.id)}" style="--c:${tripCol(u)};left:${c[0]}%;width:${c[1]}%" title="${esc(u.titel)}: ${fmtK(u.von)} – ${fmtK(endOf(u))}"><span>${esc(u.titel||u.ziel||'Reise')}</span></button>`});
     S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au st-${a.status==='genehmigt'?'ok':a.status==='beantragt'?'req':'pl'}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>${a.status==='genehmigt'?'✓ genehmigt':a.status==='beantragt'?'? beantragt':'geplant'}</span></button>`});
     rows+=`<div class="who"><i style="--c:${col(p.col)}"></i>${esc(p.name)}</div><div class="lane">${we}${nw}${b}</div>`}
   const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-req"></i>Urlaub beantragt</span><span><i class="k-au"></i>Urlaub geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
-  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tlsc" data-st="${ds(st)}" tabindex="0" aria-label="Zeitleiste, seitwärts scrollbar"><div class="tl" style="grid-template-columns:var(--tlw) ${W}px">${rows}</div></div><p class="mut tlh">Zum Blättern seitwärts wischen oder scrollen.</p>${lg}</section>`}
+  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tlsc" data-st="${ds(st)}" tabindex="0" aria-label="Zeitleiste, seitwärts scrollbar"><div class="tl" style="grid-template-columns:var(--tlw) ${W}px;--px:${PX}px">${rows}</div></div><p class="mut tlh">Zum Blättern seitwärts wischen oder scrollen.</p>${lg}</section>`}
 
 function auSection(){const Y=String(auY),list=S.arbeitsurlaub.filter(a=>isDate(a.von)&&(a.von.slice(0,4)===Y||endOf(a).slice(0,4)===Y)).sort((a,b)=>a.von.localeCompare(b.von));
   const inY=a=>workDaysFor(a.wer,a.von,a.bis).filter(d=>d.slice(0,4)===Y).length;
