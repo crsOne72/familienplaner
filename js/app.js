@@ -525,7 +525,7 @@ $('#mb').addEventListener('input',e=>{if(e.target.name==='url')ukLinkChanged()})
 $('#mb').addEventListener('change',e=>{if(e.target.name==='reise')ukTripSel()});
 
 /* Dialog: Buchung festhalten */
-function ukBookForm(x){const ru=get('urlaub',x.reise)||{},b={ein:x.anreise||(isDate(ru.von)?ru.von:''),aus:x.abreise||(isDate(ru.von)?endOf(ru):''),preis:x.preis&&x.preisArt==='nacht'&&nights(x.anreise,x.abreise)?Number(x.preis)*nights(x.anreise,x.abreise):x.preis||'',bezahlt:'offen',...(x.buchung||{})},fs=Array.isArray(b.dateien)?b.dateien:[];
+function ukBookForm(x){const ru=get('urlaub',x.reise)||{},e0=x.anreise||(isDate(ru.von)?ru.von:''),a0=x.abreise||(isDate(ru.von)?endOf(ru):''),nn=nights(e0,a0),b={ein:e0,aus:a0,preis:x.preis&&x.preisArt==='nacht'?(nn?Number(x.preis)*nn:''):x.preis||'',bezahlt:'offen',...(x.buchung||{})},fs=Array.isArray(b.dateien)?b.dateien:[];
   modal(x.status==='gebucht'?'Buchung bearbeiten':`Gebucht: ${ukName(x)}`,
   `<div class="two">${fld('Check-in',inp('ein',b.ein,'type="date" required'))}${fld('ab Uhrzeit',inp('einZeit',b.einZeit,'type="time"'))}</div><div class="two">${fld('Check-out',inp('aus',b.aus,'type="date" required'))}${fld('bis Uhrzeit',inp('ausZeit',b.ausZeit,'type="time"'))}</div>`+
   fld('Adresse',`<textarea name="adresse" style="min-height:56px">${esc(b.adresse)}</textarea>`)+
