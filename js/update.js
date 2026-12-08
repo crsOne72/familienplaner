@@ -8,7 +8,7 @@
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
   }
-  const FILES = ['./', 'js/app.js', 'js/store.js', 'css/style.css'];
+  const FILES = ['./', 'js/app.js', 'js/store.js', 'js/icons.js', 'css/style.css'];
   let base = null, busy = false, last = 0, shown = false;
   const tag = x => x.headers.get('etag') || x.headers.get('last-modified') || '';
   // Stand auf dem Server; null, wenn offline oder eine Datei gerade nicht erreichbar ist (dann nichts entscheiden)
