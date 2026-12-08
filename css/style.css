@@ -266,4 +266,3 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .tbox .mut{font-size:13px}
 .note.bk{margin:0;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 @media(max-width:699px){.nom{display:none}}
-
