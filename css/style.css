@@ -147,6 +147,7 @@ a.tag:hover{text-decoration-color:var(--ink)}
 
 /* Zeitleiste: Schwarz/Weiß, Orange nur für "heute" und Feiertage */
 .tlsc{--tlw:7.5em;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:4px}
+.tlsc{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;cursor:grab}.tlsc.drag{cursor:grabbing;user-select:none}.tlsc.drag .tb{pointer-events:none}
 .tlsc:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 .tl{display:grid;align-items:center;width:max-content}
 .tlh{font-size:12.5px;margin:6px 0 0}

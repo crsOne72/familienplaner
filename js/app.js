@@ -190,7 +190,11 @@ function tlRange(){const t=now,st=new Date(t.getFullYear(),t.getMonth()-3,1);let
   [...S.urlaub,...S.arbeitsurlaub].forEach(o=>{if(isDate(o.von)){const e=pd(endOf(o)),x=new Date(e.getFullYear(),e.getMonth()+2,1);if(x>en&&x.getFullYear()<t.getFullYear()+6)en=x}});
   if(tlS<st)return [new Date(tlS.getFullYear(),tlS.getMonth(),1),en];return [st,en]}
 function tlFix(){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX(),st=pd(sc.dataset.st);
-  sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX}}
+  sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX};
+  // Mit Maus oder Stift ziehen wie mit dem Finger (Finger scrollt der Browser selbst).
+  let dr=null;sc.onpointerdown=e=>{if(e.pointerType==='touch'||e.button!==0)return;dr={x:e.clientX,l:sc.scrollLeft,m:false,id:e.pointerId}};
+  sc.onpointermove=e=>{if(!dr||e.pointerId!==dr.id)return;const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;sc.setPointerCapture(dr.id);sc.classList.add('drag')}if(dr.m)sc.scrollLeft=dr.l-dx};
+  sc.onpointerup=sc.onpointercancel=()=>{if(dr&&dr.m){sc.classList.remove('drag');const st=e=>{e.stopPropagation();e.preventDefault()};sc.addEventListener('click',st,{capture:true,once:true});setTimeout(()=>sc.removeEventListener('click',st,true),50)}dr=null}}
 function tlGo(n){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX();
   if(n)sc.scrollBy({left:n*30*PX*(innerWidth<640?1:2),behavior:'smooth'});else{const st=pd(sc.dataset.st);sc.scrollTo({left:Math.max(0,dayDiff(ds(st),today())-7)*PX,behavior:'smooth'})}}
 function timeline(){const [st,en]=tlRange(),PX=tlPX(),N=dayDiff(ds(st),ds(en)),W=N*PX,pct=d=>dayDiff(ds(st),d)/N*100,t=today();
@@ -274,7 +278,9 @@ function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="
   tlFix()}
 function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();bnav();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
+// Nur bei echter Breitenänderung neu zeichnen: Auf dem Handy löst schon das Ein- und Ausblenden der
+// Adressleiste beim Wischen ein resize aus, und ein Neuzeichnen würde die Wischbewegung abbrechen.
+let rz,rzW=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(innerWidth===rzW)return;rzW=innerWidth;if(tab==='urlaub')render()},200)});
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 
 /* ---------- Dialog ---------- */
