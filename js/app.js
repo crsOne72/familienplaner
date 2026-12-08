@@ -99,7 +99,7 @@ const dayInfo=d=>{const h=holOn(d),f=ferOn(d),fr=f?pers().filter(p=>p.ferienfrei
 /* ---------- Zustand ---------- */
 const TABS=[['uebersicht','Übersicht'],['kalender','Kalender'],['urlaub','Urlaub'],['essen','Essensplan'],['einkauf','Einkauf'],['merkzettel','Erinnerungen & Notizen'],['kontakte','Kontakte']];
 const now=new Date();
-let shopMsg='',tab='uebersicht',calM=new Date(now.getFullYear(),now.getMonth(),1),sel=today(),flt='alle',wk=monday(now),q='',calV='monat',yr=now.getFullYear(),tlS=new Date(now.getFullYear(),now.getMonth(),1),trip=null,tTab='notizen',packF='alle',auY=now.getFullYear(),cpyMsg='';
+let shopMsg='',tab='uebersicht',calM=new Date(now.getFullYear(),now.getMonth(),1),sel=today(),flt='alle',wk=monday(now),q='',calV='monat',yr=now.getFullYear(),tlS=new Date(now.getFullYear(),now.getMonth(),1),tlD=null,trip=null,tTab='notizen',packF='alle',auY=now.getFullYear(),cpyMsg='';
 const mealOf=d=>{const x=pd(d),doc=get('essen',wkId(x));return doc&&doc.tage&&doc.tage[(x.getDay()+6)%7]||{}};
 const nextFer=t=>FERIEN.find(f=>f[2]>=t);
 
@@ -183,22 +183,36 @@ function vMerk(){const o=S.erinnerungen.filter(r=>!r.erledigt).sort(byF),d=S.eri
   <section><div class="bar"><h3 class="sp" style="margin:0">Notizen</h3><button class="btn s" data-act="noteNew">+ Notiz</button></div><div class="grid">${ns.length?ns.map(n=>`<button class="card nt" data-act="note" data-id="${esc(n.id)}"><b>${n.angeheftet?'<span class="tag">angeheftet</span> ':''}${esc(n.titel||'Notiz')}</b><p>${esc((n.text||'').slice(0,280))}${(n.text||'').length>280?' …':''}</p></button>`).join(''):'<p class="empty">Noch keine Notizen. Gut für WLAN-Passwort, Müllabfuhr-Tage, Ideen fürs Wochenende.</p>'}</div></section></div>`}
 
 /* ---------- Urlaub ---------- */
-function timeline(){const n=innerWidth<640?1:3,st=tlS,en=new Date(st.getFullYear(),st.getMonth()+n,1),N=dayDiff(ds(st),ds(en)),pct=d=>dayDiff(ds(st),d)/N*100,t=today();
+// Zeitleiste: ein langer, seitwärts scrollbarer Streifen; die Namensspalte bleibt stehen.
+// tlD = Scrollposition in Tagen ab Streifenbeginn (null: zu tlS springen).
+const tlPX=()=>innerWidth<640?7:11;
+function tlRange(){const t=now,st=new Date(t.getFullYear(),t.getMonth()-3,1);let en=new Date(t.getFullYear(),t.getMonth()+19,1);
+  [...S.urlaub,...S.arbeitsurlaub].forEach(o=>{if(isDate(o.von)){const e=pd(endOf(o)),x=new Date(e.getFullYear(),e.getMonth()+2,1);if(x>en&&x.getFullYear()<t.getFullYear()+6)en=x}});
+  if(tlS<st)return [new Date(tlS.getFullYear(),tlS.getMonth(),1),en];return [st,en]}
+function tlFix(){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX(),st=pd(sc.dataset.st);
+  sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX};
+  // Mit Maus oder Stift ziehen wie mit dem Finger (Finger scrollt der Browser selbst).
+  let dr=null;sc.onpointerdown=e=>{if(e.pointerType==='touch'||e.button!==0)return;dr={x:e.clientX,l:sc.scrollLeft,m:false,id:e.pointerId}};
+  sc.onpointermove=e=>{if(!dr||e.pointerId!==dr.id)return;if(!(e.buttons&1)){if(dr.m)sc.classList.remove('drag');dr=null;return}const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;sc.setPointerCapture(dr.id);sc.classList.add('drag')}if(dr.m)sc.scrollLeft=dr.l-dx};
+  sc.onpointerup=sc.onpointercancel=()=>{if(dr&&dr.m){sc.classList.remove('drag');const st=e=>{e.stopPropagation();e.preventDefault()};sc.addEventListener('click',st,{capture:true,once:true});setTimeout(()=>sc.removeEventListener('click',st,true),50)}dr=null}}
+function tlGo(n){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX();
+  if(n)sc.scrollBy({left:n*30*PX*(innerWidth<640?1:2),behavior:'smooth'});else{const st=pd(sc.dataset.st);sc.scrollTo({left:Math.max(0,dayDiff(ds(st),today())-7)*PX,behavior:'smooth'})}}
+function timeline(){const [st,en]=tlRange(),PX=tlPX(),N=dayDiff(ds(st),ds(en)),W=N*PX,pct=d=>dayDiff(ds(st),d)/N*100,t=today();
   const clip=(a,b)=>{const b1=ds(addD(pd(b),1));if(b1<=ds(st)||a>=ds(en))return null;const l=Math.max(0,pct(a));return [l,Math.min(100,pct(b1))-l]};
   let we='';for(let i=0;i<N;i++){const w=addD(st,i).getDay();if(w===0||w===6)we+=`<i class="we" style="left:${i/N*100}%;width:${100/N}%"></i>`}
   const inR=t>=ds(st)&&t<ds(en),nw=inR?`<i class="today" style="left:${pct(t)}%;width:${100/N}%"></i>`:'';
-  let ms='';for(let m=0;m<n;m++){const d=new Date(st.getFullYear(),st.getMonth()+m,1);ms+=`<span style="left:${pct(ds(d))}%">${MON[d.getMonth()]}${m===0||d.getMonth()===0?' '+d.getFullYear():''}</span>`}
+  let ms='';for(let d=new Date(st);d<en;d=new Date(d.getFullYear(),d.getMonth()+1,1)){ms+=`<span style="left:${pct(ds(d))}%">${MON[d.getMonth()]}${d.getMonth()===0||+d===+st?' '+d.getFullYear():''}</span>`}
   if(inR)ms+=`<b class="tdy" style="left:${pct(t)+50/N}%">heute</b>`;
   let fe='';FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)fe+=`<span class="tb fe" style="left:${c[0]}%;width:${c[1]}%" title="${f[0]}: ${fmtK(f[1])} – ${fmtK(f[2])}"><span>${f[0]}</span></span>`});
   for(let i=0;i<N;i++){const d=ds(addD(st,i)),h=holOn(d);if(h)fe+=`<i class="ho" style="left:${(i+.5)/N*100}%" title="${h}, ${fmtK(d)}"></i>`}
-  let rows=`<div></div><div class="tlm">${ms}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
+  let rows=`<div class="who"></div><div class="tlm">${ms}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
   for(const p of pers()){let b='';
-    if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei</span></span>`});
+    if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei · Ferien</span></span>`});
     S.urlaub.forEach(u=>{if(!isDate(u.von)||!(u.teilnehmer||[]).includes(p.k))return;const c=clip(u.von,endOf(u));if(c)b+=`<button type="button" class="tb trip${u.id===trip?' on':''}" data-act="tripSel" data-id="${esc(u.id)}" style="--c:${tripCol(u)};left:${c[0]}%;width:${c[1]}%" title="${esc(u.titel)}: ${fmtK(u.von)} – ${fmtK(endOf(u))}"><span>${esc(u.titel||u.ziel||'Reise')}</span></button>`});
-    S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au${a.status==='genehmigt'?' ok':''}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>Urlaub ${esc(a.status||'geplant')}</span></button>`});
+    S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au st-${a.status==='genehmigt'?'ok':a.status==='beantragt'?'req':'pl'}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>${a.status==='genehmigt'?'✓ genehmigt':a.status==='beantragt'?'? beantragt':'geplant'}</span></button>`});
     rows+=`<div class="who"><i style="--c:${col(p.col)}"></i>${esc(p.name)}</div><div class="lane">${we}${nw}${b}</div>`}
-  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-au"></i>Urlaub beantragt oder geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
-  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tl">${rows}</div>${lg}</section>`}
+  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-req"></i>Urlaub beantragt</span><span><i class="k-au"></i>Urlaub geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
+  return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tlsc" data-st="${ds(st)}" tabindex="0" aria-label="Zeitleiste, seitwärts scrollbar"><div class="tl" style="grid-template-columns:var(--tlw) ${W}px">${rows}</div></div><p class="mut tlh">Zum Blättern seitwärts wischen oder scrollen.</p>${lg}</section>`}
 
 function auSection(){const Y=String(auY),list=S.arbeitsurlaub.filter(a=>isDate(a.von)&&(a.von.slice(0,4)===Y||endOf(a).slice(0,4)===Y)).sort((a,b)=>a.von.localeCompare(b.von));
   const inY=a=>workDaysFor(a.wer,a.von,a.bis).filter(d=>d.slice(0,4)===Y).length;
@@ -260,10 +274,13 @@ const V={uebersicht:vUeb,kalender:vKalender,urlaub:vUrlaub,essen:vEssen,einkauf:
 function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}" ${k===tab?'aria-current="page"':''}>${l}</a>`).join('');
   const m=$('#main'),a=document.activeElement;let keep=null;if(a&&a.id&&m.contains(a))keep={id:a.id,v:a.value,s:a.selectionStart,e:a.selectionEnd};
   m.innerHTML=(state==='login'||state==='denied')?vLogin():V[tab]();
-  if(keep){const n=document.getElementById(keep.id);if(n){if((n.tagName==='INPUT'&&n.type!=='checkbox')||n.tagName==='TEXTAREA')n.value=keep.v;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(_){}}}}
+  if(keep){const n=document.getElementById(keep.id);if(n){if((n.tagName==='INPUT'&&n.type!=='checkbox')||n.tagName==='TEXTAREA')n.value=keep.v;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(_){}}}
+  tlFix()}
 function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();bnav();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
+// Nur bei echter Breitenänderung neu zeichnen: Auf dem Handy löst schon das Ein- und Ausblenden der
+// Adressleiste beim Wischen ein resize aus, und ein Neuzeichnen würde die Wischbewegung abbrechen.
+let rz,rzW=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(innerWidth===rzW)return;rzW=innerWidth;if(tab==='urlaub')render()},200)});
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 
 /* ---------- Dialog ---------- */
@@ -297,7 +314,7 @@ function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Ko
   fd=>{if(!g(fd,'name'))return false;put('kontakte',{id:c.id,name:g(fd,'name'),kat:g(fd,'kat'),tel:g(fd,'tel'),tel2:g(fd,'tel2'),mail:g(fd,'mail'),adr:g(fd,'adr'),notiz:g(fd,'notiz')})},n?null:()=>del('kontakte',c.id))}
 function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
   modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
-  fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
+  fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlD=null;tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
 function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div><label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+dataSect(),
   fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;put('familie',{id:'personen',list:out})})}
 function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
@@ -347,10 +364,10 @@ M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)retu
   else if(a==='auFor'){const u=get('urlaub',id);u&&auForm(null,{wer:k,von:u.von,bis:endOf(u),notiz:u.titel||''})}
   else if(a==='auY'){auY+=+b.dataset.n;render()}
   else if(a==='tripNew')tripNew();
-  else if(a==='tripGo'){trip=id;const u=get('urlaub',id);if(u&&isDate(u.von))tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);go('urlaub')}
+  else if(a==='tripGo'){trip=id;const u=get('urlaub',id);if(u&&isDate(u.von))tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null;go('urlaub')}
   else if(a==='tripSel'){trip=id;render();if(innerWidth<900){const d=M.querySelector('.split.tsplit>section');d&&d.scrollIntoView({block:'start'})}}
   else if(a==='tripClose'){trip=null;render()}
-  else if(a==='tl'){const n=+b.dataset.n,s=innerWidth<640?1:3;tlS=n?new Date(tlS.getFullYear(),tlS.getMonth()+n*s,1):new Date(now.getFullYear(),now.getMonth(),1);render()}
+  else if(a==='tl')tlGo(+b.dataset.n)
   else if(a==='tTab'){tTab=k;render()}
   else if(a==='packF'){packF=k;render()}
   else if(a==='tripCol')tripMut(id,o=>{o.farbe=k});
