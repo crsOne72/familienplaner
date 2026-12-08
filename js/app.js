@@ -502,8 +502,10 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
     if(!o.url&&!o.titel&&!o.ort)return false;if(o.abreise&&o.anreise&&o.abreise<o.anreise)o.abreise='';
     if(r==='_neu'||!r){const nm=g(fd,'neuReise')||o.ort||'Neue Reise',a=isDate(o.anreise)?o.anreise:ds(addD(new Date(),30)),b=isDate(o.abreise)?o.abreise:ds(addD(pd(a),7));
       r=uid();put('urlaub',{id:r,titel:nm,ziel:o.ort||'',von:a,bis:b,teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()})}
-    o.reise=r;if(n){o.von=me();o.ts=Date.now();o.stimmen=o.von?{[o.von]:1}:{};o.kommentare={}}
-    const nid=put('unterkuenfte',o);Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id)});
+    o.reise=r;let nid;
+    if(n){o.von=me();o.ts=Date.now();o.stimmen=o.von?{[o.von]:1}:{};o.kommentare={};nid=put('unterkuenfte',o)}
+    // Beim Bearbeiten nur die Felder des Dialogs schreiben, damit inzwischen abgegebene Stimmen und Kommentare bleiben.
+    else{const{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise}=o;ukMerge(x.id,{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise});nid=x.id}Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id)});
     trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
     if(tab!=='urlaub')go('urlaub');else render()},
   n?null:()=>ukRemove(x.id),'Unterkunft löschen');
@@ -536,13 +538,13 @@ function ukBookForm(x){const b={ein:x.anreise||'',aus:x.abreise||'',preis:x.prei
     if(!isDate(nb.ein))return false;if(!isDate(nb.aus)||nb.aus<nb.ein)nb.aus=nb.ein;
     const keep=new Set(fd.getAll('keep'));fs.filter(f=>!keep.has(f.id)).forEach(f=>store&&store.delFile&&store.delFile(f.id).catch(()=>{}));nb.dateien=fs.filter(f=>keep.has(f.id));
     const files=fd.getAll('dateien').filter(f=>f&&f.size);
-    const o={...x,status:'gebucht',buchung:nb,gebuchtAm:x.gebuchtAm||today()};put('unterkuenfte',o);ukSideEffects(o);trip=o.reise;tTab='unterkunft';render();
+    const part={status:'gebucht',buchung:nb,gebuchtAm:x.gebuchtAm||today()};ukMerge(x.id,part);const o={...x,...part};ukSideEffects(o);trip=o.reise;tTab='unterkunft';render();
     if(files.length)ukUpload(o.id,files)},
-  x.status==='gebucht'?()=>{const o={...x,status:'idee'};put('unterkuenfte',o);ukSideEffects(o)}:null,'Doch nicht gebucht')}
+  x.status==='gebucht'?()=>{ukMerge(x.id,{status:'idee'});ukSideEffects({...x,status:'idee'})}:null,'Doch nicht gebucht')}
 
 // Nach dem Buchen: Erinnerungen für Storno-Frist und Restzahlung, Budgetposten, Aufgabe „Unterkunft buchen“ abhaken.
 function ukSideEffects(x){const b=x.buchung||{},on=x.status==='gebucht',u=get('urlaub',x.reise),nm=ukName(x),rt=u?` (${u.titel||u.ziel||'Reise'})`:'';
-  const rem=(rid,date,text)=>{const old=get('erinnerungen',rid);if(on&&isDate(date)){const f=dayDiff(today(),date)>3?ds(addD(pd(date),-3)):date;if(!old||old.text!==text||old.faellig!==f)put('erinnerungen',{id:rid,text,faellig:f,wer:'',erledigt:old?old.erledigt&&old.faellig===f:false,unterkunft:x.id})}else if(old)del('erinnerungen',rid)};
+  const rem=(rid,date,text)=>{const old=get('erinnerungen',rid);if(on&&isDate(date)){const f=ds(addD(pd(date),-3));if(!old||old.text!==text||old.faellig!==f)put('erinnerungen',{id:rid,text,faellig:f,wer:'',erledigt:old?old.erledigt&&old.faellig===f:false,unterkunft:x.id})}else if(old)del('erinnerungen',rid)};
   rem('uk-storno-'+x.id,b.storno,`Storno-Frist: ${nm}${rt} ist nur bis ${isDate(b.storno)?fmtK(b.storno):''} kostenlos stornierbar`);
   rem('uk-rest-'+x.id,b.bezahlt==='bezahlt'||b.bezahlt==='vorort'?'':b.rest,`Restzahlung für ${nm}${rt} fällig am ${isDate(b.rest)?fmtK(b.rest):''}`);
   if(!u)return;tripMut(u.id,o=>{const P=posten(o),i=P.findIndex(p=>p.unterkunft===x.id),pr=Number(b.preis)||0;
@@ -561,7 +563,7 @@ async function shrink(f){const url=await readURL(f);if(!/^image\//.test(f.type)|
 async function ukUpload(id,files){const done=[],bad=[];ukMsg='Anhang wird gespeichert …';render();
   for(const f of files){try{const data=await shrink(f);if(data.length>MAXF){bad.push(f.name);continue}const fid=uid(),typ=data.slice(5,data.indexOf(';'))||f.type,name=/^image\//.test(typ)&&!/\.(jpe?g)$/i.test(f.name)?f.name.replace(/\.[^.]+$/,'')+'.jpg':f.name;
     await store.putFile(fid,{name,typ,data,unterkunft:id,ts:Date.now()});done.push({id:fid,name,typ,groesse:Math.round(data.length*.75)})}catch(e){console.error(e);bad.push(f.name)}}
-  const x=get('unterkuenfte',id);if(x&&done.length){const b=x.buchung||{};put('unterkuenfte',{...x,buchung:{...b,dateien:(Array.isArray(b.dateien)?b.dateien:[]).concat(done)}})}
+  const x=get('unterkuenfte',id);if(x&&done.length){const b=x.buchung||{};ukMerge(id,{buchung:{dateien:(Array.isArray(b.dateien)?b.dateien:[]).concat(done)}})}
   ukMsg=bad.length?`Nicht gespeichert (zu groß oder unlesbar): ${bad.join(', ')}. Tipp: Ein Screenshot der Bestätigung ist meist klein genug.`:done.length?`${done.length} Anhang${done.length>1?'e':''} gespeichert.`:'';render();if(ukMsg&&!bad.length)setTimeout(()=>{ukMsg='';render()},3500)}
 async function ukFile(fid,name){hiPaint(`<h2 id="hit">${esc(name||'Anhang')}</h2><p class="mut">Wird geladen …</p>`,'datei');
   let d=null;try{d=await store.getFile(fid)}catch(e){console.error(e)}
