@@ -146,12 +146,15 @@ a.tag:hover{text-decoration-color:var(--ink)}
 .yd .ed{position:absolute;top:3px;right:3px;width:4px;height:4px;border-radius:50%;background:var(--ink);opacity:.5}
 
 /* Zeitleiste: Schwarz/Weiß, Orange nur für "heute" und Feiertage */
-.tl{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center}
+.tlsc{--tlw:7.5em;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:4px}
+.tlsc:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.tl{display:grid;align-items:center;width:max-content}
+.tlh{font-size:12.5px;margin:6px 0 0}
 .tlm,.lane{position:relative}
 .tlm{height:36px;font-size:12px;color:var(--mut)}
 .tlm span{position:absolute;top:0;padding-left:6px;border-left:1px solid var(--line2);white-space:nowrap;line-height:16px}
 .tlm .tdy{position:absolute;bottom:3px;transform:translateX(-50%);font-size:10px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--orange)}
-.who{display:flex;align-items:center;font-size:14px;gap:8px;overflow:hidden;white-space:nowrap;color:var(--ink);padding-right:8px}
+.who{display:flex;align-items:center;font-size:14px;gap:8px;overflow:hidden;white-space:nowrap;color:var(--ink);padding-right:8px;position:sticky;left:0;z-index:4;background:var(--bg);align-self:stretch;box-shadow:6px 0 8px -6px rgb(0 0 0/.12)}
 .who.mut{color:var(--mut);font-size:13px}
 .who i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
 .lane{height:52px;border-top:1px solid var(--line);overflow:hidden}
@@ -173,7 +176,7 @@ a.tag:hover{text-decoration-color:var(--ink)}
 .tlg i{display:inline-block;width:18px;height:9px;border-radius:2px}
 .tlg .k-trip{background:var(--black)}.tlg .k-ok{border:1px solid var(--black)}.tlg .k-au{border:1px dashed #9a9a9a}.tlg .k-fe{background:var(--fer)}.tlg .k-ff{background:var(--fer);outline:1px solid #d6d6d6}
 .tlg .k-ho{width:7px;height:7px;border-radius:50%;background:var(--hol)}
-@media(max-width:600px){.tl{grid-template-columns:5.6em minmax(0,1fr)}.who{font-size:13px}}
+@media(max-width:600px){.tlsc{--tlw:5.6em}.who{font-size:13px}}
 
 /* Essensplan */
 .meal{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
