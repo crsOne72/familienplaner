@@ -261,7 +261,7 @@ function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="
   const m=$('#main'),a=document.activeElement;let keep=null;if(a&&a.id&&m.contains(a))keep={id:a.id,v:a.value,s:a.selectionStart,e:a.selectionEnd};
   m.innerHTML=(state==='login'||state==='denied')?vLogin():V[tab]();
   if(keep){const n=document.getElementById(keep.id);if(n){if((n.tagName==='INPUT'&&n.type!=='checkbox')||n.tagName==='TEXTAREA')n.value=keep.v;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(_){}}}}
-function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();window.scrollTo(0,0)}
+function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();bnav();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
@@ -394,8 +394,7 @@ $('#pop').addEventListener('click',e=>{const b=e.target.closest('[data-new],a');
   else if(n==='shop'){go('einkauf');setTimeout(()=>{const i=$('#neu-einkauf');i&&i.focus()},60)}});
 document.addEventListener('click',e=>{if(!e.target.closest('#pop'))popClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
-addEventListener('hashchange',()=>{popClose();bnav()});
-bnav();
+addEventListener('hashchange',popClose);
 
 /* ---------- Start ---------- */
 route();
