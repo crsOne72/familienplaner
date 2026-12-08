@@ -512,6 +512,7 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
     trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
     if(tab!=='urlaub')go('urlaub');else render()},
   n?null:()=>ukRemove(x.id),'Unterkunft löschen');
+  $('#mf').dataset.ukLast=x.url||'';
   // Einfügen-Knopf: Nur das Lesen der Zwischenablage steht im try, damit ein Fehler beim Verarbeiten nicht als „nicht erlaubt“ erscheint.
   if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(_){}
     if(urlIn(t))ukFillFromText(t,'');else{const h=$('#ukhint');if(h)h.textContent='Die Zwischenablage enthält keinen Link. Tippe ins Feld und wähle „Einfügen“.';const i=$('#mf [name=url]');i&&i.focus()}})},0)}
@@ -519,6 +520,8 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
 function ukFillFromText(text,title){const f=$('#mf'),u=urlIn(text)||urlIn(title);if(!f)return;const set=(n,v)=>{const i=f.elements[n];if(i&&v&&!i.value)i.value=v};
   if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt);if(INVITE.test(text+' '+title)&&f.elements.schon){f.elements.schon.checked=true;set('notiz',String(text).replace(u,'').trim())}}
 function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const raw=f.elements.url.value,u=urlIn(raw);if(!u)return;
+  // Nur einen geänderten Link auswerten, sonst würde z. B. das Verlassen des Feldes eine bewusst gewählte Reise überschreiben.
+  if(raw===f.dataset.ukLast)return;f.dataset.ukLast=raw;
   // Ganzer geteilter Text (z. B. Einladung mit Link) ins Feld eingefügt: Text auswerten, Link übernehmen.
   if(raw.trim()!==u&&/\s/.test(raw.trim())){f.elements.url.value=u;ukFillFromText(raw,'');return}if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
   f.elements.plattform.value=li.plattform||'';['anreise','abreise'].forEach(k=>{if(li[k]&&!f.elements[k].value)f.elements[k].value=li[k]});
