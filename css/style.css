@@ -255,7 +255,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut);font-size:12.5px}.stack td:empty{display:none}}
 
 /* Dialog */
-.ov{position:fixed;inset:0;background:rgb(43 43 43/.28);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.ov{position:fixed;inset:0;background:rgb(43 43 43/.28);display:none;align-items:flex-end;justify-content:center;z-index:30}
 .ov.on{display:flex}
 .sheet{background:var(--bg);width:min(540px,100%);max-height:92vh;overflow:auto;border-radius:12px 12px 0 0;padding:24px;border-top:4px solid var(--orange)}
 @media(min-width:600px){.ov{align-items:center}.sheet{border-radius:10px;box-shadow:0 20px 60px rgb(0 0 0/.12)}}
