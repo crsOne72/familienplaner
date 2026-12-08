@@ -3,7 +3,7 @@
 // Schrift und Firebase-Bibliothek: erst Speicher (ändern sich nicht).
 // Die Daten selbst puffert Firestore getrennt davon im Browser.
 const CACHE = 'familienplaner-v1';
-const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/config.js', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
+const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/icons.js', './js/store.js', './js/config.js', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
 const LONG = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/', 'https://www.gstatic.com/firebasejs/'];
 
 self.addEventListener('install', e => {
