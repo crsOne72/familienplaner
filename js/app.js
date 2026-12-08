@@ -347,7 +347,9 @@ function me(){const u=userMail(),pm=u&&pers().find(p=>mailsOf(p).includes(u));if
 // Mit Anmeldung: Die Adresse wird bei der gewählten Person eingetragen (und bei allen anderen entfernt).
 function setMe(k){const raw=store&&store.user&&store.user.email,u=userMail();if(!u){ls(ME_KEY,k);return}
   const list=pers().map(p=>{const own=String(p.mail||'').split(/[\s,;]+/).filter(x=>x&&normMail(x)!==u);if(p.k===k)own.push(raw);return{...p,mail:own.join(', ')}});
-  put('familie',{id:'personen',list})}
+  put('familie',{id:'personen',list});
+  // Zusätzlich eigenes Dokument pro Konto: Falls zwei gleichzeitig wählen und sich die Personenliste gegenseitig überschreibt, bleibt die Zuordnung erhalten.
+  const id=kontoId();if(id)put('familie',{id,person:k,seit:today()})}
 // Relevant: der Person zugeordnet, oder niemandem zugeordnet (gilt dann für alle).
 const forMe=(w,k)=>{w=(Array.isArray(w)?w:[w]).filter(Boolean);return !w.length||w.includes(k)};
 const myDay=k=>{const t=today();return{ev:S.termine.filter(e=>occ(e,t)&&forMe(e.wer,k)).sort((a,b)=>tkey(a).localeCompare(tkey(b))),
