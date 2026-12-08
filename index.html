@@ -7,6 +7,12 @@
 <meta name="description" content="Familienplaner mit Kalender, Schulferien NRW, Urlaubsplanung, Essensplan, Einkaufszettel, Notizen und Kontakten.">
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Familie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
@@ -24,5 +30,6 @@
 <div class="acts"><button type="button" class="btn g" id="mdel">Löschen</button><span class="sp"></span><button type="button" class="btn g" id="mx">Abbrechen</button><button class="btn" type="submit">Speichern</button></div></form></div>
 <noscript><p style="padding:20px">Bitte JavaScript aktivieren, um den Familienplaner zu nutzen.</p></noscript>
 <script type="module" src="js/app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>

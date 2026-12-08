@@ -53,7 +53,11 @@ async function firebaseStore(onData, onState) {
     mode: 'firebase',
     label: 'Verbinde …',
     user: null,
-    login: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
+    // Popup klappt fast überall; wenn ein Browser oder die Handy-App es blockiert, per Weiterleitung anmelden.
+    login: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(e => {
+      if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) return A.signInWithRedirect(auth, new A.GoogleAuthProvider());
+      throw e;
+    }),
     logout: () => A.signOut(auth),
     async put(c, id, body) { await F.setDoc(F.doc(col(c), id), body); },
     async del(c, id) { await F.deleteDoc(F.doc(col(c), id)); }

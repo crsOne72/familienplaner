@@ -26,7 +26,7 @@ const wkId=d=>{const k=isoWeek(d);return `${k.y}-W${pad(k.w)}`};
 const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#8a94a3';
 const euro=n=>(Number(n)||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const SHARED='#111111'; // gemeinsame Termine: schwarz
-const DEFP=[{k:'christian',name:'Christian',col:'#2f6fdd'},{k:'frau',name:'Ehefrau',col:'#12a594'},{k:'tochter',name:'Tochter',col:'#8a5cf0'}];
+const DEFP=[{k:'christian',name:'Christian',col:'#2f6fdd'},{k:'frau',name:'Ehefrau',col:'#12a594',ferienfrei:true},{k:'tochter',name:'Tochter',col:'#8a5cf0'}];
 const PAL=['#2f6fdd','#12a594','#8a5cf0','#d9480f','#c2255c','#5c7cfa'];
 const TRIPCOL=['#0b6e7f','#e2542f','#2f7d4f','#7a4fd1','#c2871a','#c2367a'];
 const KAT=['Notfall','Ärzte & Gesundheit','Familie & Freunde','Schule & Arbeit','Handwerk & Haus','Behörden & Versicherung','Sonstiges'];
@@ -47,6 +47,9 @@ function hols(y){if(HC[y])return HC[y];const E=easter(y),o={},a=(d,n)=>{o[ds(d)]
   return HC[y]=Object.fromEntries(Object.entries(o).sort())}
 const holOn=d=>hols(+d.slice(0,4))[d]||'';
 const isWork=d=>{const w=pd(d).getDay();return w>0&&w<6&&!holOn(d)};
+// Arbeitstage einer Person: ohne Schulferien, wenn sie dann ohnehin frei hat
+const ffrei=k=>!!(pers().find(p=>p.k===k)||{}).ferienfrei;
+const workDaysFor=(k,a,b)=>workDays(a,b).filter(d=>!(ffrei(k)&&ferRow(d)));
 function workDays(a,b){if(!isDate(a))return [];b=isDate(b)&&b>=a?b:a;const out=[];let x=pd(a);for(let i=0;i<400&&ds(x)<=b;i++,x=addD(x,1)){const s=ds(x);if(isWork(s))out.push(s)}return out}
 
 /* ---------- Speicher (siehe js/store.js) ---------- */
@@ -64,7 +67,8 @@ const pend={};
 function saveSoon(c,o){setLocal(c,o.id,o);const k=c+'/'+o.id;clearTimeout(pend[k]);pend[k]=setTimeout(async()=>{const cur=get(c,o.id);delete pend[k];if(cur)await put(c,cur,true)},500)}
 
 /* ---------- Personen ---------- */
-const pers=()=>{const d=get('familie','personen');return d&&Array.isArray(d.list)&&d.list.length?d.list:DEFP};
+// ferienfrei: Person hat in allen NRW-Schulferien frei (z. B. Lehrkraft). Für „frau“ vorbelegt, solange nichts anderes gespeichert ist.
+const pers=()=>{const d=get('familie','personen'),l=d&&Array.isArray(d.list)&&d.list.length?d.list:DEFP;return l.map(p=>p.ferienfrei===undefined&&p.k==='frau'?{...p,ferienfrei:true}:p)};
 const pOf=k=>pers().find(p=>p.k===k);
 const pName=k=>(pOf(k)||{}).name||'';
 const pCol=k=>col((pOf(k)||{}).col);
@@ -89,8 +93,8 @@ const tripCol=u=>col(u.farbe||TRIPCOL[0]);
 const stLab=s=>`<span class="st st-${esc(s||'geplant')}">${esc(s||'geplant')}</span>`;
 const evHtml=e=>`<button type="button" class="item ev" data-act="ev" data-id="${esc(e.id)}" style="--c:${evCol(e)}"><span class="time">${e.ganz||!e.zeit?'ganzt.':esc(e.zeit)}</span><span class="b"><span class="t">${esc(e.titel)} ${(e.wer||[]).length>1?'<span class="tag">gemeinsam</span>':''}</span><span class="mut">${e.ende&&!e.ganz?'bis '+esc(e.ende)+' · ':''}${e.ort?esc(e.ort)+' · ':''}${e.wdh&&e.wdh!=='keine'?{woche:'wöchentlich',monat:'monatlich',jahr:'jährlich'}[e.wdh]+' · ':''}</span>${chips(e.wer)}</span></button>`;
 const tripHtml=u=>`<button type="button" class="item ev" data-act="tripGo" data-id="${esc(u.id)}" style="--c:${tripCol(u)}"><span class="time">Reise</span><span class="b"><span class="t">${esc(u.titel||u.ziel||'Reise')}</span><span class="mut">${fmtK(u.von)} – ${fmtK(endOf(u))}${u.ziel&&u.titel?' · '+esc(u.ziel):''}</span> ${chips(u.teilnehmer)}</span></button>`;
-const auHtml=a=>`<button type="button" class="item ev${a.status==='genehmigt'?'':' dash'}" data-act="au" data-id="${esc(a.id)}" style="--c:${pCol(a.wer)}"><span class="time">Urlaub</span><span class="b"><span class="t">${esc(pName(a.wer)||'?')} hat Urlaub ${stLab(a.status)}</span><span class="mut">${fmtK(a.von)} – ${fmtK(endOf(a))} · ${workDays(a.von,a.bis).length} Arbeitstage</span></span></button>`;
-const dayInfo=d=>{const h=holOn(d),f=ferOn(d);return (h?`<div class="hl">Feiertag: ${h}</div>`:'')+(f?`<div class="fl">${f} NRW</div>`:'')};
+const auHtml=a=>`<button type="button" class="item ev${a.status==='genehmigt'?'':' dash'}" data-act="au" data-id="${esc(a.id)}" style="--c:${pCol(a.wer)}"><span class="time">Urlaub</span><span class="b"><span class="t">${esc(pName(a.wer)||'?')} hat Urlaub ${stLab(a.status)}</span><span class="mut">${fmtK(a.von)} – ${fmtK(endOf(a))} · ${workDaysFor(a.wer,a.von,a.bis).length} Arbeitstage</span></span></button>`;
+const dayInfo=d=>{const h=holOn(d),f=ferOn(d),fr=f?pers().filter(p=>p.ferienfrei):[];return (h?`<div class="hl">Feiertag: ${h}</div>`:'')+(f?`<div class="fl">${f} NRW${fr.length?` · ${fr.map(p=>esc(p.name)).join(', ')} ${fr.length>1?'haben':'hat'} frei`:''}</div>`:'')};
 
 /* ---------- Zustand ---------- */
 const TABS=[['uebersicht','Übersicht'],['kalender','Kalender'],['urlaub','Urlaub'],['essen','Essensplan'],['einkauf','Einkauf'],['merkzettel','Erinnerungen & Notizen'],['kontakte','Kontakte']];
@@ -109,18 +113,33 @@ function monthGrid(m,mini){const y=m.getFullYear(),mo=m.getMonth(),t=today(),off
 const legend=()=>`<div class="legend"><button class="btn g s" data-act="flt" data-k="alle" aria-pressed="${flt==='alle'}">Alle</button>${pers().map(p=>`<button class="btn g s" data-act="flt" data-k="${esc(p.k)}" aria-pressed="${flt===p.k}"><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></button>`).join('')}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
 
 /* ---------- Ansichten ---------- */
+// Sicherung: wann zuletzt heruntergeladen (für alle gemeinsam in familie/sicherung)
+const BK_TAGE=30;
+function backupNote(){const b=get('familie','sicherung'),n=COLS.reduce((x,c)=>x+(c==='familie'?0:S[c].length),0);if(n<5)return'';
+  const age=b&&isDate(String(b.am||'').slice(0,10))?dayDiff(String(b.am).slice(0,10),today()):null;if(age!==null&&age<BK_TAGE)return'';
+  return `<div class="note bk"><span>${age===null?'Es wurde noch keine Sicherung heruntergeladen.':`Die letzte Sicherung ist ${age} Tage alt${b.von?' ('+esc(b.von)+')':''}.`} Eine Sicherungsdatei schützt eure Einträge, falls aus Versehen etwas gelöscht wird.</span><button class="btn s" data-act="backup">Sicherung herunterladen</button></div>`}
+
 function vUeb(){const t=today(),days=[...Array(7)].map((_,i)=>ds(addD(new Date(),i)));
-  const up=days.map((d,i)=>{const l=evOn(d,true),tr=tripOn(d,true),au=auOn(d,true),h=holOn(d);if(!l.length&&!h&&!(i===0&&(tr.length||au.length)))return'';return `<div class="dh">${i===0?'Heute':i===1?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+(i===0?tr.map(tripHtml).join('')+au.map(auHtml).join(''):'')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten 7 Tagen.</p>';
-  const m=mealOf(t),mm=mealOf(days[1]),rem=S.erinnerungen.filter(r=>!r.erledigt).sort(byF).slice(0,5),shop=S.einkauf.filter(x=>!x.erledigt);
+  // Heute
+  const evT=evOn(t,true),trT=tripOn(t,true),auT=auOn(t,true),m=mealOf(t),mm=mealOf(days[1]);
+  const due=S.erinnerungen.filter(r=>!r.erledigt&&isDate(r.faellig)&&r.faellig<=t).sort(byF),shop=S.einkauf.filter(x=>!x.erledigt);
+  const heute=`<section class="card today-card"><div class="bar"><h3 class="sp" style="margin:0">Heute</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div>${dayInfo(t)}
+    <div class="list">${trT.map(tripHtml).join('')}${auT.map(auHtml).join('')}${evT.length?evT.map(evHtml).join(''):'<p class="empty">Heute keine Termine.</p>'}</div>
+    <div class="tgrid"><a href="#essen" class="tbox"><span class="mut">Mittagessen</span><b>${m.gericht?esc(m.gericht):'noch nichts geplant'}</b>${mm.gericht?`<span class="mut">morgen: ${esc(mm.gericht)}</span>`:''}</a>
+    <a href="#einkauf" class="tbox"><span class="mut">Einkaufszettel</span><b>${shop.length?shop.length+' offen':'alles eingekauft'}</b>${shop.length?`<span class="mut">${esc(shop.slice(0,4).map(x=>x.text).join(', '))}${shop.length>4?' …':''}</span>`:''}</a></div>
+    ${due.length?`<h3 style="margin-top:18px">Fällig</h3><div class="list">${due.map(remHtml).join('')}</div>`:''}</section>`;
+  // nächste Tage (ab morgen)
+  const up=days.slice(1).map((d,i)=>{const l=evOn(d,true),h=holOn(d),st=[...tripOn(d,true).filter(u=>u.von===d),...[]];if(!l.length&&!h&&!st.length)return'';return `<div class="dh">${i===0?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+st.map(tripHtml).join('')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten Tagen.</p>';
+  const rem=S.erinnerungen.filter(r=>!r.erledigt&&!(isDate(r.faellig)&&r.faellig<=t)).sort(byF).slice(0,5);
   const nx=S.urlaub.filter(u=>isDate(u.von)&&endOf(u)>=t).sort((a,b)=>a.von.localeCompare(b.von))[0],nf=nextFer(t),pin=S.notizen.filter(n=>n.angeheftet).slice(0,2);
   const cm=new Date(now.getFullYear(),now.getMonth(),1);
-  return `${get('familie','personen')?'':`<div class="note">Annahme: „Ehefrau“ und „Tochter“ sind Platzhalter. Tippe oben auf <b>Familie</b>, um die richtigen Namen und den Urlaubsanspruch einzutragen.</div>`}
-  <h2>${esc(fmtL(t))}</h2><div class="split"><div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><div class="bar"><h3 class="sp" style="margin:0">${MON[cm.getMonth()]} ${cm.getFullYear()}</h3><a class="btn g s" href="#kalender" style="display:inline-flex;align-items:center;text-decoration:none">Ganzer Kalender</a></div>${monthGrid(cm,true)}</section>
-  <section class="card"><div class="bar"><h3 class="sp" style="margin:0">Die nächsten 7 Tage</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div><div class="list">${up}</div></section></div>
-  <div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><h3>Mittagessen</h3><div><b>Heute:</b> ${m.gericht?esc(m.gericht):'<span class="mut">noch nichts geplant</span>'}</div><div><b>Morgen:</b> ${mm.gericht?esc(mm.gericht):'<span class="mut">noch nichts geplant</span>'}</div><p style="margin-bottom:0"><a href="#essen" class="tag">Zum Wochenplan</a></p></section>
+  return `${get('familie','personen')?'':`<div class="note">Annahme: „Ehefrau“ und „Tochter“ sind Platzhalter. Tippe auf <b>Familie</b>, um die richtigen Namen und den Urlaubsanspruch einzutragen.</div>`}
+  <h2>${esc(fmtL(t))}</h2><div class="split"><div class="grid" style="grid-template-columns:minmax(0,1fr)">${heute}${backupNote()}
+  <section class="card"><h3>Die nächsten Tage</h3><div class="list">${up}</div></section>
+  <section class="card nom"><div class="bar"><h3 class="sp" style="margin:0">${MON[cm.getMonth()]} ${cm.getFullYear()}</h3><a class="btn g s" href="#kalender" style="display:inline-flex;align-items:center;text-decoration:none">Ganzer Kalender</a></div>${monthGrid(cm,true)}</section></div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr)">
   <section class="card"><h3>Nächster Urlaub</h3>${nx?`<div class="big">${nx.von>t?'in '+dayDiff(t,nx.von)+' Tagen':'läuft gerade'}</div><div><b>${esc(nx.titel||nx.ziel)}</b> · ${fmtK(nx.von)} – ${fmtK(endOf(nx))}</div>`:'<p class="empty">Noch keine Reise geplant.</p>'}${nf?`<p class="mut" style="margin-bottom:0">${nf[1]<=t?'Gerade':'Nächste Schulferien'}: <span class="fl">${nf[0]}</span> ${fmtK(nf[1])} – ${fmtK(nf[2])}</p>`:''}<p style="margin-bottom:0"><a href="#urlaub" class="tag">Zur Urlaubsplanung</a></p></section>
-  <section class="card"><h3>Erinnerungen</h3><div class="list">${rem.length?rem.map(remHtml).join(''):'<p class="empty">Nichts Offenes.</p>'}</div></section>
-  <section class="card"><h3>Einkaufszettel · ${shop.length} offen</h3><p style="margin:0">${shop.length?shop.slice(0,8).map(x=>esc(x.text)).join(', ')+(shop.length>8?' …':''):'<span class="mut">Alles eingekauft.</span>'}</p><p style="margin-bottom:0"><a href="#einkauf" class="tag">Zum Einkaufszettel</a></p></section>
+  ${rem.length?`<section class="card"><h3>Demnächst erledigen</h3><div class="list">${rem.map(remHtml).join('')}</div><p style="margin-bottom:0"><a href="#merkzettel" class="tag">Alle Erinnerungen</a></p></section>`:''}
   ${pin.map(n=>`<section class="card"><h3>${esc(n.titel||'Notiz')}</h3><p style="margin:0;white-space:pre-wrap">${esc(n.text)}</p></section>`).join('')}</div></div>`}
 
 function vKalender(){const tg=`<span role="group" aria-label="Ansicht" style="display:inline-flex;gap:4px"><button class="btn g s" data-act="calV" data-k="monat" aria-pressed="${calV==='monat'}">Monat</button><button class="btn g s" data-act="calV" data-k="jahr" aria-pressed="${calV==='jahr'}">Jahr</button></span>`;
@@ -174,24 +193,25 @@ function timeline(){const n=innerWidth<640?1:3,st=tlS,en=new Date(st.getFullYear
   for(let i=0;i<N;i++){const d=ds(addD(st,i)),h=holOn(d);if(h)fe+=`<i class="ho" style="left:${(i+.5)/N*100}%" title="${h}, ${fmtK(d)}"></i>`}
   let rows=`<div></div><div class="tlm">${ms}</div><div class="who mut">Ferien NRW</div><div class="lane fl">${we}${nw}${fe}</div>`;
   for(const p of pers()){let b='';
+    if(p.ferienfrei)FERIEN.forEach(f=>{const c=clip(f[1],f[2]);if(c)b+=`<span class="tb ff" style="left:${c[0]}%;width:${c[1]}%" title="${esc(p.name)} hat frei: ${f[0]} ${fmtK(f[1])} – ${fmtK(f[2])}"><span>frei</span></span>`});
     S.urlaub.forEach(u=>{if(!isDate(u.von)||!(u.teilnehmer||[]).includes(p.k))return;const c=clip(u.von,endOf(u));if(c)b+=`<button type="button" class="tb trip${u.id===trip?' on':''}" data-act="tripSel" data-id="${esc(u.id)}" style="--c:${tripCol(u)};left:${c[0]}%;width:${c[1]}%" title="${esc(u.titel)}: ${fmtK(u.von)} – ${fmtK(endOf(u))}"><span>${esc(u.titel||u.ziel||'Reise')}</span></button>`});
     S.arbeitsurlaub.forEach(a=>{if(a.wer!==p.k||!isDate(a.von)||a.status==='abgelehnt')return;const c=clip(a.von,endOf(a));if(c)b+=`<button type="button" class="tb au${a.status==='genehmigt'?' ok':''}" data-act="au" data-id="${esc(a.id)}" style="left:${c[0]}%;width:${c[1]}%" title="Urlaub ${esc(a.status||'geplant')}: ${fmtK(a.von)} – ${fmtK(endOf(a))}"><span>Urlaub ${esc(a.status||'geplant')}</span></button>`});
     rows+=`<div class="who"><i style="--c:${col(p.col)}"></i>${esc(p.name)}</div><div class="lane">${we}${nw}${b}</div>`}
-  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-au"></i>Urlaub beantragt oder geplant</span><span><i class="k-fe"></i>Schulferien</span><span><i class="k-ho"></i>Feiertag</span></div>`;
+  const lg=`<div class="tlg"><span><i class="k-trip"></i>Reise</span><span><i class="k-ok"></i>Urlaub genehmigt</span><span><i class="k-au"></i>Urlaub beantragt oder geplant</span><span><i class="k-fe"></i>Schulferien</span>${pers().some(p=>p.ferienfrei)?'<span><i class="k-ff"></i>frei in den Ferien</span>':''}<span><i class="k-ho"></i>Feiertag</span></div>`;
   return `<section class="card"><div class="bar"><h3 class="sp" style="margin:0">Zeitleiste</h3><button class="ib" data-act="tl" data-n="-1" aria-label="Früher">‹</button><button class="btn g s" data-act="tl" data-n="0">Heute</button><button class="ib" data-act="tl" data-n="1" aria-label="Später">›</button></div><div class="tl">${rows}</div>${lg}</section>`}
 
 function auSection(){const Y=String(auY),list=S.arbeitsurlaub.filter(a=>isDate(a.von)&&(a.von.slice(0,4)===Y||endOf(a).slice(0,4)===Y)).sort((a,b)=>a.von.localeCompare(b.von));
-  const inY=a=>workDays(a.von,a.bis).filter(d=>d.slice(0,4)===Y).length;
+  const inY=a=>workDaysFor(a.wer,a.von,a.bis).filter(d=>d.slice(0,4)===Y).length;
   const sum=pers().map(p=>{const mine=list.filter(a=>a.wer===p.k),by=s=>mine.filter(a=>(a.status||'geplant')===s).reduce((n,a)=>n+inY(a),0),gg=by('genehmigt'),bb=by('beantragt'),pl=by('geplant'),an=Number(p.anspruch)||0,used=gg+bb+pl;
     if(!an&&!mine.length)return '';
     return `<div class="card" style="background:var(--bg)"><b><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></b><div class="nums"><div>Anspruch<b>${an?an+' Tage':'–'}</b></div><div>genehmigt<b>${gg}</b></div><div>beantragt<b>${bb}</b></div>${pl?`<div>geplant<b>${pl}</b></div>`:''}${an?`<div>noch frei<b class="${an-used<0?'hl':''}">${an-used}</b></div>`:''}</div>${an?`<div class="prog"><i class="${used>an?'over':''}" style="width:${Math.min(100,used/an*100)}%"></i></div>`:''}</div>`}).join('');
   return `<section class="card"><div class="bar head"><h3 class="sp" style="margin:0">Urlaub beim Arbeitgeber</h3><button class="ib" data-act="auY" data-n="-1" aria-label="Voriges Jahr">‹</button><b>${auY}</b><button class="ib" data-act="auY" data-n="1" aria-label="Nächstes Jahr">›</button><button class="btn s" data-act="auNew">+ Urlaub eintragen</button></div>
   ${sum?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin-bottom:12px">${sum}</div>`:''}${pers().some(p=>Number(p.anspruch))?'':`<p class="mut">Tipp: Trag unter <b>Familie</b> den Urlaubsanspruch pro Jahr ein, dann siehst du hier, wie viele Tage noch frei sind.</p>`}
-  ${list.length?`<table class="stack"><thead><tr><th>Wer</th><th>Zeitraum</th><th class="num">Arbeitstage</th><th>Status</th><th>beantragt am</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${chips([a.wer])}</td><td>${fmtK(a.von)} – ${fmtK(endOf(a))}</td><td class="num">${workDays(a.von,a.bis).length}</td><td>${stLab(a.status)}</td><td>${isDate(a.beantragtAm)?fmtK(a.beantragtAm):''}</td><td><button class="btn g s" data-act="au" data-id="${esc(a.id)}">Ändern</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Für dieses Jahr ist noch kein Urlaub eingetragen.</p>'}
-  <p class="mut" style="margin-bottom:0">Arbeitstage = Montag bis Freitag ohne Feiertage in NRW.</p></section>`}
+  ${list.length?`<table class="stack"><thead><tr><th>Wer</th><th>Zeitraum</th><th class="num">Arbeitstage</th><th>Status</th><th>beantragt am</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${chips([a.wer])}</td><td>${fmtK(a.von)} – ${fmtK(endOf(a))}</td><td class="num">${workDaysFor(a.wer,a.von,a.bis).length}</td><td>${stLab(a.status)}</td><td>${isDate(a.beantragtAm)?fmtK(a.beantragtAm):''}</td><td><button class="btn g s" data-act="au" data-id="${esc(a.id)}">Ändern</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Für dieses Jahr ist noch kein Urlaub eingetragen.</p>'}
+  <p class="mut" style="margin-bottom:0">Arbeitstage = Montag bis Freitag ohne Feiertage in NRW${pers().some(p=>p.ferienfrei)?`, bei ${pers().filter(p=>p.ferienfrei).map(p=>esc(p.name)).join(', ')} zusätzlich ohne Schulferien`:''}.</p></section>`}
 
 function coverage(u){if(!isDate(u.von))return'';const wd=workDays(u.von,u.bis),fer=[...new Set(FERIEN.filter(f=>f[1]<=endOf(u)&&f[2]>=u.von).map(f=>f[0]))];
-  const rows=(u.teilnehmer||[]).map(k=>{const mine=S.arbeitsurlaub.filter(a=>a.wer===k&&a.status!=='abgelehnt');const cov=s=>wd.filter(d=>mine.some(a=>(!s||a.status===s)&&d>=a.von&&d<=endOf(a))).length;const ok=cov('genehmigt'),any=cov();
+  const rows=(u.teilnehmer||[]).map(k=>{const wd=workDaysFor(k,u.von,u.bis);if(!wd.length)return `<div>${chips([k])} <span class="st st-genehmigt">${ffrei(k)?'frei (Schulferien)':'keine Arbeitstage'}</span></div>`;const mine=S.arbeitsurlaub.filter(a=>a.wer===k&&a.status!=='abgelehnt');const cov=s=>wd.filter(d=>mine.some(a=>(!s||a.status===s)&&d>=a.von&&d<=endOf(a))).length;const ok=cov('genehmigt'),any=cov();
     const msg=ok===wd.length?'<span class="st st-genehmigt">Urlaub genehmigt</span>':any===wd.length?'<span class="st st-beantragt">Urlaub eingetragen, noch nicht genehmigt</span>':`<span class="mut">${wd.length-any} von ${wd.length} Arbeitstagen ohne Urlaub</span> <button class="btn g s" data-act="auFor" data-id="${esc(u.id)}" data-k="${esc(k)}">Urlaub eintragen</button>`;
     return `<div>${chips([k])} ${msg}</div>`}).join('');
   return `<div class="cov">${fer.length?`<div><span class="chip fer">${fer.join(', ')}</span><span class="mut">liegt in den Schulferien NRW</span></div>`:''}${wd.length?rows:'<div class="mut">Keine Arbeitstage in diesem Zeitraum.</div>'}</div>`}
@@ -278,8 +298,8 @@ function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Ko
 function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
   modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
   fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
-function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+dataSect(),
-  fd=>{const out=l.map((p,i)=>({...p,name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;put('familie',{id:'personen',list:out})})}
+function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div><label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+dataSect(),
+  fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;put('familie',{id:'personen',list:out})})}
 function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familienplaner//Urlaub//DE','BEGIN:VEVENT','UID:'+u.id+'@familienplaner','DTSTAMP:'+f(new Date())+'T000000Z','DTSTART;VALUE=DATE:'+f(a),'DTEND;VALUE=DATE:'+f(e),'SUMMARY:'+x(u.titel),'LOCATION:'+x(u.ziel),'DESCRIPTION:'+x('Mit: '+(u.teilnehmer||[]).map(pName).join(', ')),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
 let fT;const flash=t=>{cpyMsg=t;render();clearTimeout(fT);fT=setTimeout(()=>{cpyMsg='';render()},3500)};
@@ -287,7 +307,7 @@ const copy=(txt,ok)=>{try{navigator.clipboard.writeText(txt).then(()=>flash(ok),
 
 
 function dataSect(){return `<div class="sect"><h3>Daten</h3><p class="mut">${store&&store.mode==='firebase'?'Eure Daten liegen gemeinsam in Firebase. ':'Die Daten liegen nur in diesem Browser. '}Eine Sicherung ist eine Datei mit allen Einträgen, die du später wieder einspielen kannst.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn g s" data-x="export">Sicherung herunterladen</button><label class="btn g s" style="display:inline-flex;align-items:center">Sicherung einspielen<input type="file" accept="application/json,.json" data-x="import" hidden></label>${store&&store.mode==='firebase'&&store.user?'<button type="button" class="btn g s" data-x="logout">Abmelden</button>':''}</div><p class="mut" id="xmsg" role="status"></p></div>`}
-function exportData(){const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function exportData(){const me=store&&store.user&&(store.user.displayName||store.user.email)||'';put('familie',{id:'sicherung',am:new Date().toISOString(),von:me?String(me).split(' ')[0]:''});const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 async function importData(file){const j=JSON.parse(await file.text()),d=j.daten||j;let n=0;for(const c of COLS){if(!Array.isArray(d[c]))continue;for(const o of d[c]){if(o&&typeof o==='object'&&o.id){await put(c,o,true);n++}}}render();return n}
 $('#mb').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;if(b.dataset.x==='export')exportData();if(b.dataset.x==='logout'){close();store&&store.logout&&store.logout()}});
 $('#mb').addEventListener('change',async e=>{const i=e.target;if(i.dataset.x!=='import'||!i.files[0])return;const m=$('#xmsg');try{const n=await importData(i.files[0]);m.textContent=n+' Einträge eingespielt.'}catch(err){m.textContent='Die Datei konnte nicht gelesen werden.'}i.value=''});
@@ -297,6 +317,7 @@ const M=$('#main');
 const tripMut=(id,fn)=>{const u=get('urlaub',id);if(!u)return;const o=JSON.parse(JSON.stringify(u));fn(o);setLocal('urlaub',id,o);put('urlaub',o);render()};
 const posten=o=>{o.budget=o.budget&&!Array.isArray(o.budget)?o.budget:{posten:Array.isArray(o.budget)?o.budget:[]};return o.budget.posten=Array.isArray(o.budget.posten)?o.budget.posten:[]};
 M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,k=b.dataset.k;
+  if(a==='backup'){exportData();render()}
   if(a==='login'){store&&store.login&&store.login().catch(()=>status('Anmeldung abgebrochen'))}
   else if(a==='logout'){store&&store.logout&&store.logout()}
   else if(a==='newEv')evForm(null,b.dataset.d);
