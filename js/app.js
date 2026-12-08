@@ -193,7 +193,7 @@ function tlFix(){const sc=document.querySelector('.tlsc');if(!sc)return;const PX
   sc.scrollLeft=(tlD!=null?tlD:dayDiff(ds(st),ds(tlS)))*PX;sc.onscroll=()=>{tlD=sc.scrollLeft/PX};
   // Mit Maus oder Stift ziehen wie mit dem Finger (Finger scrollt der Browser selbst).
   let dr=null;sc.onpointerdown=e=>{if(e.pointerType==='touch'||e.button!==0)return;dr={x:e.clientX,l:sc.scrollLeft,m:false,id:e.pointerId}};
-  sc.onpointermove=e=>{if(!dr||e.pointerId!==dr.id)return;const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;sc.setPointerCapture(dr.id);sc.classList.add('drag')}if(dr.m)sc.scrollLeft=dr.l-dx};
+  sc.onpointermove=e=>{if(!dr||e.pointerId!==dr.id)return;if(!(e.buttons&1)){if(dr.m)sc.classList.remove('drag');dr=null;return}const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;sc.setPointerCapture(dr.id);sc.classList.add('drag')}if(dr.m)sc.scrollLeft=dr.l-dx};
   sc.onpointerup=sc.onpointercancel=()=>{if(dr&&dr.m){sc.classList.remove('drag');const st=e=>{e.stopPropagation();e.preventDefault()};sc.addEventListener('click',st,{capture:true,once:true});setTimeout(()=>sc.removeEventListener('click',st,true),50)}dr=null}}
 function tlGo(n){const sc=document.querySelector('.tlsc');if(!sc)return;const PX=tlPX();
   if(n)sc.scrollBy({left:n*30*PX*(innerWidth<640?1:2),behavior:'smooth'});else{const st=pd(sc.dataset.st);sc.scrollTo({left:Math.max(0,dayDiff(ds(st),today())-7)*PX,behavior:'smooth'})}}
