@@ -123,7 +123,7 @@ function vUeb(){const t=today(),days=[...Array(7)].map((_,i)=>ds(addD(new Date()
   // Heute
   const evT=evOn(t,true),trT=tripOn(t,true),auT=auOn(t,true),m=mealOf(t),mm=mealOf(days[1]);
   const due=S.erinnerungen.filter(r=>!r.erledigt&&isDate(r.faellig)&&r.faellig<=t).sort(byF),shop=S.einkauf.filter(x=>!x.erledigt);
-  const heute=`<section class="card today-card"><div class="bar"><h3 class="sp" style="margin:0">Heute</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div>${dayInfo(t)}
+  const heute=`<section class="card today-card"><div class="bar"><h3 class="sp" style="margin:0">Heute</h3><button class="btn g s" data-act="meinTag">Mein Tag</button><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div>${dayInfo(t)}
     <div class="list">${trT.map(tripHtml).join('')}${auT.map(auHtml).join('')}${evT.length?evT.map(evHtml).join(''):'<p class="empty">Heute keine Termine.</p>'}</div>
     <div class="tgrid"><a href="#essen" class="tbox"><span class="mut">Mittagessen</span><b>${m.gericht?esc(m.gericht):'noch nichts geplant'}</b>${mm.gericht?`<span class="mut">morgen: ${esc(mm.gericht)}</span>`:''}</a>
     <a href="#einkauf" class="tbox"><span class="mut">Einkaufszettel</span><b>${shop.length?shop.length+' offen':'alles eingekauft'}</b>${shop.length?`<span class="mut">${esc(shop.slice(0,4).map(x=>x.text).join(', '))}${shop.length>4?' …':''}</span>`:''}</a></div>
@@ -315,8 +315,8 @@ function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Ko
 function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
   modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
   fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlD=null;tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
-function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div><label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+dataSect(),
-  fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;put('familie',{id:'personen',list:out})})}
+function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div><label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+`<div class="sect"><h3>Ich bin</h3>${fld('Damit dir beim Öffnen nur deine Termine und Erinnerungen angezeigt werden',`<select name="ich">${persOpts(me(),'Noch nicht gewählt')}</select>`)}</div>`+dataSect(),
+  fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;const ich=g(fd,'ich');if(ich&&ich!==me())setMe(ich);put('familie',{id:'personen',list:out})})}
 function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familienplaner//Urlaub//DE','BEGIN:VEVENT','UID:'+u.id+'@familienplaner','DTSTAMP:'+f(new Date())+'T000000Z','DTSTART;VALUE=DATE:'+f(a),'DTEND;VALUE=DATE:'+f(e),'SUMMARY:'+x(u.titel),'LOCATION:'+x(u.ziel),'DESCRIPTION:'+x('Mit: '+(u.teilnehmer||[]).map(pName).join(', ')),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
 let fT;const flash=t=>{cpyMsg=t;render();clearTimeout(fT);fT=setTimeout(()=>{cpyMsg='';render()},3500)};
@@ -329,6 +329,55 @@ async function importData(file){const j=JSON.parse(await file.text()),d=j.daten|
 $('#mb').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;if(b.dataset.x==='export')exportData();if(b.dataset.x==='logout'){close();store&&store.logout&&store.logout()}});
 $('#mb').addEventListener('change',async e=>{const i=e.target;if(i.dataset.x!=='import'||!i.files[0])return;const m=$('#xmsg');try{const n=await importData(i.files[0]);m.textContent=n+' Einträge eingespielt.'}catch(err){m.textContent='Die Datei konnte nicht gelesen werden.'}i.value=''});
 
+/* ---------- Mein Tag: beim Öffnen die heutigen Termine und fälligen Erinnerungen ---------- */
+// Jedes Google-Konto wird einmal einer Person zugeordnet. Die Zuordnung liegt in Firestore unter
+// familie/konto-<uid> und gilt damit auf allen Geräten dieses Kontos. Ohne Anmeldung (nur lokal)
+// merkt sich der Browser die Person. E-Mail-Adressen werden dafür nirgends gespeichert.
+// Das Fenster erscheint einmal pro Tag und Gerät und nur, wenn für die Person heute etwas ansteht.
+const ME_KEY='familienplaner-ich',HI_KEY='familienplaner-heute-gezeigt',HI_SKIP='familienplaner-ich-spaeter';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(_){return''}};
+const kontoId=()=>store&&store.mode==='firebase'&&store.user&&store.user.uid?'konto-'+store.user.uid:null;
+function me(){const id=kontoId(),d=id&&get('familie',id),k=id?d&&d.person:ls(ME_KEY);return k&&pOf(k)?k:''}
+function setMe(k){const id=kontoId();if(id)put('familie',{id,person:k,seit:today()});else ls(ME_KEY,k)}
+// Relevant: der Person zugeordnet, oder niemandem zugeordnet (gilt dann für alle).
+const forMe=(w,k)=>{w=(Array.isArray(w)?w:[w]).filter(Boolean);return !w.length||w.includes(k)};
+const myDay=k=>{const t=today();return{ev:S.termine.filter(e=>occ(e,t)&&forMe(e.wer,k)).sort((a,b)=>tkey(a).localeCompare(tkey(b))),
+  rem:S.erinnerungen.filter(r=>!r.erledigt&&isDate(r.faellig)&&r.faellig<=t&&forMe(r.wer,k)).sort(byF)}};
+const loaded=new Set();let hiDone=false,hiT,hiOpen='';
+const hiReady=()=>state==='ok'&&store&&['termine','erinnerungen','familie'].every(c=>loaded.has(c))&&(store.mode!=='firebase'||store.user);
+function hiCheck(){clearTimeout(hiT);hiT=setTimeout(()=>{if(hiDone||hiOpen||cur||!hiReady())return;
+  const k=me(),t=today();
+  if(!k){if(ls(HI_SKIP)===t)return;hiDone=true;hiWho();return}
+  if(ls(HI_KEY)===t+'|'+k){hiDone=true;return}
+  const d=myDay(k);hiDone=true;if(!d.ev.length&&!d.rem.length)return;
+  ls(HI_KEY,t+'|'+k);hiShow()},900)}
+const hiGreet=()=>{const h=new Date().getHours();return h<11?'Guten Morgen':h<18?'Hallo':'Guten Abend'};
+function hiPaint(html,kind){hiOpen=kind;$('#hib').innerHTML=html;$('#hi').classList.add('on');setTimeout(()=>{const f=$('#hib').querySelector('[data-hi="ok"],[data-hi="pick"]');f&&f.focus()},30)}
+function hiClose(){hiOpen='';$('#hi').classList.remove('on')}
+function hiWho(){const k=me();
+  hiPaint(`<h2 id="hit">Wer bist du?</h2><p class="mut">Dann zeigt dir der Planer beim Öffnen nur deine Termine und Erinnerungen und die, die alle betreffen.${kontoId()?' Das gilt für dieses Google-Konto auf allen Geräten.':' Das gilt für diesen Browser.'}</p>
+    <div class="who">${pers().map(p=>`<button type="button" class="btn g${p.k===k?' on':''}" data-hi="pick" data-k="${esc(p.k)}" style="--c:${col(p.col)}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="acts"><button type="button" class="btn g s" data-hi="spaeter">Später</button></div>`,'wer')}
+function hiShow(){const k=me();if(!k)return hiWho();const d=myDay(k),t=today(),n=d.ev.length+d.rem.length;
+  const evL=d.ev.map(e=>`<button type="button" class="item ev" data-hi="ev" data-id="${esc(e.id)}" style="--c:${evCol(e)}"><span class="time">${e.ganz||!e.zeit?'ganzt.':esc(e.zeit)}</span><span class="b"><span class="t">${esc(e.titel)} ${(e.wer||[]).length>1?'<span class="tag">gemeinsam</span>':''}</span>${e.ort?`<span class="mut">${esc(e.ort)}</span>`:''}</span></button>`).join('');
+  hiPaint(`<p class="mut hid">${esc(fmtL(t))}</p><h2 id="hit">${hiGreet()}, ${esc(pName(k))}</h2>
+    <p class="hisum">${n?`Heute ${n===1?'steht für dich eine Sache':'stehen für dich '+n+' Sachen'} an.`:'Heute steht für dich nichts an.'}</p>
+    ${d.ev.length?`<h3>Termine</h3><div class="list">${evL}</div>`:''}
+    ${d.rem.length?`<h3>Erinnerungen</h3><div class="list">${d.rem.map(remHtml).join('')}</div>`:''}
+    <div class="acts"><button type="button" class="btn g s" data-hi="wer">Nicht ${esc(pName(k))}?</button><span class="sp"></span><button type="button" class="btn" data-hi="ok">Alles klar</button></div>`,'tag')}
+$('#hi').addEventListener('click',e=>{if(e.target.id==='hi'){hiClose();return}
+  const b=e.target.closest('[data-hi],[data-act]');if(!b)return;const a=b.dataset.hi||b.dataset.act,id=b.dataset.id;
+  if(a==='ok')hiClose();
+  else if(a==='spaeter'){ls(HI_SKIP,today());hiClose()}
+  else if(a==='wer')hiWho();
+  else if(a==='pick'){const k=b.dataset.k;setMe(k);ls(HI_KEY,today()+'|'+k);hiShow()}
+  else if(a==='ev'){hiClose();evForm(get('termine',id))}
+  else if(a==='remEdit'){hiClose();remForm(get('erinnerungen',id))}
+  else if(a==='rem'){const r=get('erinnerungen',id);if(r){put('erinnerungen',{...r,erledigt:!r.erledigt});b.classList.toggle('on');b.closest('.item').querySelector('.grow>span').classList.toggle('done')}}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&hiOpen)hiClose()});
+// „Mein Tag“ später noch einmal öffnen (Knopf in der Übersicht)
+function hiOpenNow(){me()?hiShow():hiWho()}
+
 /* ---------- Ereignisse ---------- */
 const M=$('#main');
 const tripMut=(id,fn)=>{const u=get('urlaub',id);if(!u)return;const o=JSON.parse(JSON.stringify(u));fn(o);setLocal('urlaub',id,o);put('urlaub',o);render()};
@@ -339,6 +388,7 @@ M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)retu
   else if(a==='logout'){store&&store.logout&&store.logout()}
   else if(a==='newEv')evForm(null,b.dataset.d);
   else if(a==='ev')evForm(get('termine',id));
+  else if(a==='meinTag')hiOpenNow();
   else if(a==='day'){sel=b.dataset.d;const x=pd(sel);if(x.getMonth()!==calM.getMonth()||x.getFullYear()!==calM.getFullYear())calM=new Date(x.getFullYear(),x.getMonth(),1);render()}
   else if(a==='dayGo'||a==='dayM'){sel=b.dataset.d;const x=pd(sel);calM=new Date(x.getFullYear(),x.getMonth(),1);calV='monat';go('kalender')}
   else if(a==='mon'){const n=+b.dataset.n;if(n===0){calM=new Date(now.getFullYear(),now.getMonth(),1);sel=today()}else calM=new Date(calM.getFullYear(),calM.getMonth()+n,1);render()}
@@ -415,10 +465,11 @@ addEventListener('hashchange',popClose);
 
 /* ---------- Start ---------- */
 route();
-createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);render()},(st,e)=>{
-  state=st;
+// Ohne Anmeldung meldet store.js erst leere Listen und dann 'login', das leert loaded wieder.
+createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();hiCheck()},(st,e)=>{
+  state=st;if(st==='login'||st==='denied'){loaded.clear();hiDone=false;hiClose()}
   if(st==='ok')status(store?store.label:'Gespeichert');
   else if(st==='login')status('Bitte anmelden');
   else if(st==='denied')status('Kein Zugriff für dieses Konto');
   else status('Verbindung gestört – Änderungen evtl. nicht gespeichert');
-  render()}).then(s=>{store=s;if(state==='ok'||state==='lade')status(s.label);render()});
+  render();hiCheck()}).then(s=>{store=s;if(state==='ok'||state==='lade')status(s.label);render();hiCheck()});
