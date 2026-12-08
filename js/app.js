@@ -113,18 +113,33 @@ function monthGrid(m,mini){const y=m.getFullYear(),mo=m.getMonth(),t=today(),off
 const legend=()=>`<div class="legend"><button class="btn g s" data-act="flt" data-k="alle" aria-pressed="${flt==='alle'}">Alle</button>${pers().map(p=>`<button class="btn g s" data-act="flt" data-k="${esc(p.k)}" aria-pressed="${flt===p.k}"><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></button>`).join('')}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
 
 /* ---------- Ansichten ---------- */
+// Sicherung: wann zuletzt heruntergeladen (für alle gemeinsam in familie/sicherung)
+const BK_TAGE=30;
+function backupNote(){const b=get('familie','sicherung'),n=COLS.reduce((x,c)=>x+(c==='familie'?0:S[c].length),0);if(n<5)return'';
+  const age=b&&isDate(String(b.am||'').slice(0,10))?dayDiff(String(b.am).slice(0,10),today()):null;if(age!==null&&age<BK_TAGE)return'';
+  return `<div class="note bk"><span>${age===null?'Es wurde noch keine Sicherung heruntergeladen.':`Die letzte Sicherung ist ${age} Tage alt${b.von?' ('+esc(b.von)+')':''}.`} Eine Sicherungsdatei schützt eure Einträge, falls aus Versehen etwas gelöscht wird.</span><button class="btn s" data-act="backup">Sicherung herunterladen</button></div>`}
+
 function vUeb(){const t=today(),days=[...Array(7)].map((_,i)=>ds(addD(new Date(),i)));
-  const up=days.map((d,i)=>{const l=evOn(d,true),tr=tripOn(d,true),au=auOn(d,true),h=holOn(d);if(!l.length&&!h&&!(i===0&&(tr.length||au.length)))return'';return `<div class="dh">${i===0?'Heute':i===1?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+(i===0?tr.map(tripHtml).join('')+au.map(auHtml).join(''):'')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten 7 Tagen.</p>';
-  const m=mealOf(t),mm=mealOf(days[1]),rem=S.erinnerungen.filter(r=>!r.erledigt).sort(byF).slice(0,5),shop=S.einkauf.filter(x=>!x.erledigt);
+  // Heute
+  const evT=evOn(t,true),trT=tripOn(t,true),auT=auOn(t,true),m=mealOf(t),mm=mealOf(days[1]);
+  const due=S.erinnerungen.filter(r=>!r.erledigt&&isDate(r.faellig)&&r.faellig<=t).sort(byF),shop=S.einkauf.filter(x=>!x.erledigt);
+  const heute=`<section class="card today-card"><div class="bar"><h3 class="sp" style="margin:0">Heute</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div>${dayInfo(t)}
+    <div class="list">${trT.map(tripHtml).join('')}${auT.map(auHtml).join('')}${evT.length?evT.map(evHtml).join(''):'<p class="empty">Heute keine Termine.</p>'}</div>
+    <div class="tgrid"><a href="#essen" class="tbox"><span class="mut">Mittagessen</span><b>${m.gericht?esc(m.gericht):'noch nichts geplant'}</b>${mm.gericht?`<span class="mut">morgen: ${esc(mm.gericht)}</span>`:''}</a>
+    <a href="#einkauf" class="tbox"><span class="mut">Einkaufszettel</span><b>${shop.length?shop.length+' offen':'alles eingekauft'}</b>${shop.length?`<span class="mut">${esc(shop.slice(0,4).map(x=>x.text).join(', '))}${shop.length>4?' …':''}</span>`:''}</a></div>
+    ${due.length?`<h3 style="margin-top:18px">Fällig</h3><div class="list">${due.map(remHtml).join('')}</div>`:''}</section>`;
+  // nächste Tage (ab morgen)
+  const up=days.slice(1).map((d,i)=>{const l=evOn(d,true),h=holOn(d),st=[...tripOn(d,true).filter(u=>u.von===d),...[]];if(!l.length&&!h&&!st.length)return'';return `<div class="dh">${i===0?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+st.map(tripHtml).join('')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten Tagen.</p>';
+  const rem=S.erinnerungen.filter(r=>!r.erledigt&&!(isDate(r.faellig)&&r.faellig<=t)).sort(byF).slice(0,5);
   const nx=S.urlaub.filter(u=>isDate(u.von)&&endOf(u)>=t).sort((a,b)=>a.von.localeCompare(b.von))[0],nf=nextFer(t),pin=S.notizen.filter(n=>n.angeheftet).slice(0,2);
   const cm=new Date(now.getFullYear(),now.getMonth(),1);
-  return `${get('familie','personen')?'':`<div class="note">Annahme: „Ehefrau“ und „Tochter“ sind Platzhalter. Tippe oben auf <b>Familie</b>, um die richtigen Namen und den Urlaubsanspruch einzutragen.</div>`}
-  <h2>${esc(fmtL(t))}</h2><div class="split"><div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><div class="bar"><h3 class="sp" style="margin:0">${MON[cm.getMonth()]} ${cm.getFullYear()}</h3><a class="btn g s" href="#kalender" style="display:inline-flex;align-items:center;text-decoration:none">Ganzer Kalender</a></div>${monthGrid(cm,true)}</section>
-  <section class="card"><div class="bar"><h3 class="sp" style="margin:0">Die nächsten 7 Tage</h3><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div><div class="list">${up}</div></section></div>
-  <div class="grid" style="grid-template-columns:minmax(0,1fr)"><section class="card"><h3>Mittagessen</h3><div><b>Heute:</b> ${m.gericht?esc(m.gericht):'<span class="mut">noch nichts geplant</span>'}</div><div><b>Morgen:</b> ${mm.gericht?esc(mm.gericht):'<span class="mut">noch nichts geplant</span>'}</div><p style="margin-bottom:0"><a href="#essen" class="tag">Zum Wochenplan</a></p></section>
+  return `${get('familie','personen')?'':`<div class="note">Annahme: „Ehefrau“ und „Tochter“ sind Platzhalter. Tippe auf <b>Familie</b>, um die richtigen Namen und den Urlaubsanspruch einzutragen.</div>`}
+  <h2>${esc(fmtL(t))}</h2><div class="split"><div class="grid" style="grid-template-columns:minmax(0,1fr)">${heute}${backupNote()}
+  <section class="card"><h3>Die nächsten Tage</h3><div class="list">${up}</div></section>
+  <section class="card nom"><div class="bar"><h3 class="sp" style="margin:0">${MON[cm.getMonth()]} ${cm.getFullYear()}</h3><a class="btn g s" href="#kalender" style="display:inline-flex;align-items:center;text-decoration:none">Ganzer Kalender</a></div>${monthGrid(cm,true)}</section></div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr)">
   <section class="card"><h3>Nächster Urlaub</h3>${nx?`<div class="big">${nx.von>t?'in '+dayDiff(t,nx.von)+' Tagen':'läuft gerade'}</div><div><b>${esc(nx.titel||nx.ziel)}</b> · ${fmtK(nx.von)} – ${fmtK(endOf(nx))}</div>`:'<p class="empty">Noch keine Reise geplant.</p>'}${nf?`<p class="mut" style="margin-bottom:0">${nf[1]<=t?'Gerade':'Nächste Schulferien'}: <span class="fl">${nf[0]}</span> ${fmtK(nf[1])} – ${fmtK(nf[2])}</p>`:''}<p style="margin-bottom:0"><a href="#urlaub" class="tag">Zur Urlaubsplanung</a></p></section>
-  <section class="card"><h3>Erinnerungen</h3><div class="list">${rem.length?rem.map(remHtml).join(''):'<p class="empty">Nichts Offenes.</p>'}</div></section>
-  <section class="card"><h3>Einkaufszettel · ${shop.length} offen</h3><p style="margin:0">${shop.length?shop.slice(0,8).map(x=>esc(x.text)).join(', ')+(shop.length>8?' …':''):'<span class="mut">Alles eingekauft.</span>'}</p><p style="margin-bottom:0"><a href="#einkauf" class="tag">Zum Einkaufszettel</a></p></section>
+  ${rem.length?`<section class="card"><h3>Demnächst erledigen</h3><div class="list">${rem.map(remHtml).join('')}</div><p style="margin-bottom:0"><a href="#merkzettel" class="tag">Alle Erinnerungen</a></p></section>`:''}
   ${pin.map(n=>`<section class="card"><h3>${esc(n.titel||'Notiz')}</h3><p style="margin:0;white-space:pre-wrap">${esc(n.text)}</p></section>`).join('')}</div></div>`}
 
 function vKalender(){const tg=`<span role="group" aria-label="Ansicht" style="display:inline-flex;gap:4px"><button class="btn g s" data-act="calV" data-k="monat" aria-pressed="${calV==='monat'}">Monat</button><button class="btn g s" data-act="calV" data-k="jahr" aria-pressed="${calV==='jahr'}">Jahr</button></span>`;
@@ -292,7 +307,7 @@ const copy=(txt,ok)=>{try{navigator.clipboard.writeText(txt).then(()=>flash(ok),
 
 
 function dataSect(){return `<div class="sect"><h3>Daten</h3><p class="mut">${store&&store.mode==='firebase'?'Eure Daten liegen gemeinsam in Firebase. ':'Die Daten liegen nur in diesem Browser. '}Eine Sicherung ist eine Datei mit allen Einträgen, die du später wieder einspielen kannst.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn g s" data-x="export">Sicherung herunterladen</button><label class="btn g s" style="display:inline-flex;align-items:center">Sicherung einspielen<input type="file" accept="application/json,.json" data-x="import" hidden></label>${store&&store.mode==='firebase'&&store.user?'<button type="button" class="btn g s" data-x="logout">Abmelden</button>':''}</div><p class="mut" id="xmsg" role="status"></p></div>`}
-function exportData(){const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function exportData(){const me=store&&store.user&&(store.user.displayName||store.user.email)||'';put('familie',{id:'sicherung',am:new Date().toISOString(),von:me?String(me).split(' ')[0]:''});const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 async function importData(file){const j=JSON.parse(await file.text()),d=j.daten||j;let n=0;for(const c of COLS){if(!Array.isArray(d[c]))continue;for(const o of d[c]){if(o&&typeof o==='object'&&o.id){await put(c,o,true);n++}}}render();return n}
 $('#mb').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;if(b.dataset.x==='export')exportData();if(b.dataset.x==='logout'){close();store&&store.logout&&store.logout()}});
 $('#mb').addEventListener('change',async e=>{const i=e.target;if(i.dataset.x!=='import'||!i.files[0])return;const m=$('#xmsg');try{const n=await importData(i.files[0]);m.textContent=n+' Einträge eingespielt.'}catch(err){m.textContent='Die Datei konnte nicht gelesen werden.'}i.value=''});
@@ -302,6 +317,7 @@ const M=$('#main');
 const tripMut=(id,fn)=>{const u=get('urlaub',id);if(!u)return;const o=JSON.parse(JSON.stringify(u));fn(o);setLocal('urlaub',id,o);put('urlaub',o);render()};
 const posten=o=>{o.budget=o.budget&&!Array.isArray(o.budget)?o.budget:{posten:Array.isArray(o.budget)?o.budget:[]};return o.budget.posten=Array.isArray(o.budget.posten)?o.budget.posten:[]};
 M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,k=b.dataset.k;
+  if(a==='backup'){exportData();render()}
   if(a==='login'){store&&store.login&&store.login().catch(()=>status('Anmeldung abgebrochen'))}
   else if(a==='logout'){store&&store.logout&&store.logout()}
   else if(a==='newEv')evForm(null,b.dataset.d);

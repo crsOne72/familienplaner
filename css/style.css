@@ -243,3 +243,12 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .sect{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .16s ease-out}@keyframes up{from{transform:translateY(12px);opacity:.5}}}
 @media print{.side,.btn,.ib{display:none}.shell{display:block}}
+
+/* Übersicht: „Heute“ zuerst */
+.today-card{border-top:2px solid var(--black)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:16px}
+.tbox{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}
+.tbox:hover{border-color:var(--black)}
+.tbox .mut{font-size:13px}
+.note.bk{margin:0;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+@media(max-width:699px){.nom{display:none}}
