@@ -288,3 +288,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
   .pop a:hover,.pop button:hover,.pop .on{background:var(--orangeSoft)}
 }
 @media print{.bnav,.fab,.pop{display:none!important}}
+
+/* Hinweis auf neue Version (js/update.js) */
+.upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:40;border:0;border-radius:99px;background:var(--black);color:#fff;font:inherit;font-size:14px;font-weight:500;padding:10px 18px;box-shadow:0 8px 24px rgb(0 0 0/.2);cursor:pointer;white-space:nowrap}
+.upd::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-right:9px;vertical-align:1px}
