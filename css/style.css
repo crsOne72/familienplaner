@@ -103,6 +103,20 @@ a.tag:hover{text-decoration-color:var(--ink)}
 .chk{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid #c4c4bf;background:#fff;cursor:pointer;margin:10px 8px;padding:0;color:#fff;font-size:12px;line-height:1}
 .chk:hover{border-color:var(--ink)}
 .chk.on{background:var(--orange);border-color:var(--orange);color:#000}
+/* Icons „Gedruckt von Hand“ (js/icons.js) */
+.ico{width:1.25em;height:1.25em;flex:none;display:inline-block;vertical-align:-.25em;overflow:visible}
+nav a.has-ico{display:flex;align-items:center;gap:11px}
+.btn.has-ico{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn.has-ico .ico{width:1.15em;height:1.15em}
+.btn:not(.g).has-ico .mk{stroke:#fff;opacity:.55}
+.ib.has-ico{display:inline-flex;align-items:center;justify-content:center}
+.ib .ico{width:20px;height:20px}
+.chk .ico{width:14px;height:14px;vertical-align:0;color:#000}
+.chk.has-ico{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:899px){nav a.has-ico{gap:7px}}
+@media(min-width:900px){.shell{grid-template-columns:244px minmax(0,1fr)}}
+.bnav .has-ico{flex-direction:column;gap:3px}
+.bnav .ico{width:22px;height:22px}
 .done{text-decoration:line-through;color:var(--mut)}
 .grow{flex:1;padding-top:8px;overflow-wrap:anywhere}
 .late{color:var(--hol)}
@@ -253,17 +267,3 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .note.bk{margin:0;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 @media(max-width:699px){.nom{display:none}}
 
-/* Icons „Gedruckt von Hand“ (js/icons.js) */
-.ico{width:1.25em;height:1.25em;flex:none;display:inline-block;vertical-align:-.25em;overflow:visible}
-nav a.has-ico{display:flex;align-items:center;gap:11px}
-.btn.has-ico{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.btn.has-ico .ico{width:1.15em;height:1.15em}
-.btn:not(.g).has-ico .mk{stroke:#fff;opacity:.55}
-.ib.has-ico{display:inline-flex;align-items:center;justify-content:center}
-.ib .ico{width:20px;height:20px}
-.chk .ico{width:14px;height:14px;vertical-align:0;color:#000}
-.chk.has-ico{display:inline-flex;align-items:center;justify-content:center}
-@media(max-width:899px){nav a.has-ico{gap:7px}}
-@media(min-width:900px){.shell{grid-template-columns:244px minmax(0,1fr)}}
-.bnav .has-ico{flex-direction:column;gap:3px}
-.bnav .ico{width:22px;height:22px}
