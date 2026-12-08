@@ -465,7 +465,8 @@ addEventListener('hashchange',popClose);
 
 /* ---------- Start ---------- */
 route();
-createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);if(state!=='login')loaded.add(c);render();hiCheck()},(st,e)=>{
+// Ohne Anmeldung meldet store.js erst leere Listen und dann 'login', das leert loaded wieder.
+createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();hiCheck()},(st,e)=>{
   state=st;if(st==='login'||st==='denied'){loaded.clear();hiDone=false;hiClose()}
   if(st==='ok')status(store?store.label:'Gespeichert');
   else if(st==='login')status('Bitte anmelden');
