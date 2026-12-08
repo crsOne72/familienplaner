@@ -261,7 +261,7 @@ function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="
   const m=$('#main'),a=document.activeElement;let keep=null;if(a&&a.id&&m.contains(a))keep={id:a.id,v:a.value,s:a.selectionStart,e:a.selectionEnd};
   m.innerHTML=(state==='login'||state==='denied')?vLogin():V[tab]();
   if(keep){const n=document.getElementById(keep.id);if(n){if((n.tagName==='INPUT'&&n.type!=='checkbox')||n.tagName==='TEXTAREA')n.value=keep.v;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(_){}}}}
-function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();window.scrollTo(0,0)}
+function route(){let h=location.hash.slice(1);if(h==='termine')h='kalender';tab=V[h]?h:'uebersicht';render();bnav();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(tab==='urlaub')render()},200)});
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
@@ -376,6 +376,25 @@ function toShop(){saveWeek();const id=wkId(wk),doc=get('essen',id),tg=doc&&doc.t
   const items=[];Object.values(tg).forEach(x=>String(x&&x.zutaten||'').split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).forEach(s=>{if(!have.has(s.toLowerCase())){have.add(s.toLowerCase());items.push(s)}}));
   items.forEach((s,i)=>put('einkauf',{text:s,erledigt:false,ts:Date.now()+i},true));shopMsg=items.length?`${items.length} Zutaten hinzugefügt`:'Nichts Neues hinzuzufügen';render();setTimeout(()=>{shopMsg='';if(tab==='essen')render()},3000)}
 $('#fam').addEventListener('click',famForm);
+
+/* ---------- Handy: Leiste unten, „Mehr“ und Plus-Knopf ---------- */
+const BNAV=[['uebersicht','Heute'],['kalender','Kalender'],['essen','Essen'],['einkauf','Einkauf']];
+const MEHR=[['urlaub','Urlaub'],['merkzettel','Erinnerungen & Notizen'],['kontakte','Kontakte']];
+function bnav(){const more=MEHR.some(([k])=>k===tab);
+  $('#bnav').innerHTML=BNAV.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}" ${k===tab?'aria-current="page"':''}><span>${l}</span></a>`).join('')+`<button type="button" data-pop="mehr" class="${more?'on':''}" aria-expanded="false"><span>${more?esc((MEHR.find(([k])=>k===tab)||[])[1]||'Mehr').split(' ')[0]:'Mehr'}</span></button>`}
+function popOpen(kind){const p=$('#pop');
+  p.innerHTML=kind==='neu'?`<b>Neu anlegen</b><button data-new="ev">Termin</button><button data-new="shop">Artikel auf den Einkaufszettel</button><button data-new="rem">Erinnerung</button><button data-new="note">Notiz</button>`
+    :`<b>Mehr</b>${MEHR.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}<button data-new="fam">Familie & Sicherung</button>`;
+  p.className='pop '+kind;p.hidden=false;$('#fab').setAttribute('aria-expanded',kind==='neu');const f=p.querySelector('a,button');f&&f.focus()}
+function popClose(){const p=$('#pop');if(p.hidden)return;p.hidden=true;$('#fab').setAttribute('aria-expanded','false')}
+$('#fab').addEventListener('click',e=>{e.stopPropagation();const p=$('#pop');if(!p.hidden&&p.classList.contains('neu'))popClose();else popOpen('neu')});
+$('#bnav').addEventListener('click',e=>{const b=e.target.closest('[data-pop]');if(!b)return;e.stopPropagation();const p=$('#pop');if(!p.hidden&&p.classList.contains('mehr'))popClose();else popOpen('mehr')});
+$('#pop').addEventListener('click',e=>{const b=e.target.closest('[data-new],a');if(!b)return;popClose();const n=b.dataset.new;
+  if(n==='ev')evForm(null,tab==='kalender'?sel:today());else if(n==='rem')remForm();else if(n==='note')noteForm();else if(n==='fam')famForm();
+  else if(n==='shop'){go('einkauf');setTimeout(()=>{const i=$('#neu-einkauf');i&&i.focus()},60)}});
+document.addEventListener('click',e=>{if(!e.target.closest('#pop'))popClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
+addEventListener('hashchange',popClose);
 
 /* ---------- Start ---------- */
 route();
