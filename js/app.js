@@ -395,7 +395,7 @@ function hiOpenNow(){me()?hiShow():hiWho()}
 // status: idee | gebucht | verworfen. stimmen {person: 1|-1|0}, kommentare {id: {wer,text,ts}} (als Objekte,
 // damit gleichzeitige Stimmen und Kommentare per Teil-Änderung zusammengeführt werden statt sich zu überschreiben).
 // buchung {ein,einZeit,aus,ausZeit,adresse,nr,preis,bezahlt,storno,rest,kontakt,link,notiz,dateien[{id,name,typ,groesse}]}
-const PLAT=[[/booking\.com/,'Booking.com'],[/fewo-direkt|vrbo|homeaway|abritel/,'Fewo-direkt'],[/airbnb\./,'Airbnb'],[/hometogo/,'HomeToGo'],[/holidu/,'Holidu'],[/traum-ferienwohnungen/,'Traum-Ferienwohnungen'],[/e-domizil/,'e-domizil'],[/novasol/,'Novasol'],[/interhome/,'Interhome'],[/belvilla/,'Belvilla'],[/expedia/,'Expedia'],[/hotels\.com/,'Hotels.com'],[/check24/,'Check24'],[/holidaycheck/,'HolidayCheck'],[/tui\./,'TUI'],[/google\./,'Google']];
+const PLAT=[[/booking\.com|^bkng\./,'Booking.com'],[/fewo-direkt|vrbo|homeaway|abritel|hmwy\.onelink|^vrbo\./,'Fewo-direkt'],[/airbnb\.|abnb\.me/,'Airbnb'],[/hometogo/,'HomeToGo'],[/holidu/,'Holidu'],[/traum-ferienwohnungen/,'Traum-Ferienwohnungen'],[/e-domizil/,'e-domizil'],[/novasol/,'Novasol'],[/interhome/,'Interhome'],[/belvilla/,'Belvilla'],[/expedia/,'Expedia'],[/hotels\.com/,'Hotels.com'],[/check24/,'Check24'],[/holidaycheck/,'HolidayCheck'],[/tui\./,'TUI'],[/google\./,'Google']];
 const urlIn=s=>{const m=String(s||'').match(/https?:\/\/[^\s<>"']+/i);return m?m[0].replace(/[).,;!?]+$/,''):''};
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(_){return''}};
 const platOf=u=>{const h=hostOf(u);if(!h)return'';const p=PLAT.find(([r])=>r.test(h));return p?p[1]:h};
@@ -407,14 +407,16 @@ function linkInfo(u){const o={plattform:platOf(u)};let q;try{q=new URL(u).search
   if(!o.abreise&&q.get('checkout_year'))o.abreise=`${q.get('checkout_year')}-${pad(q.get('checkout_month'))}-${pad(q.get('checkout_monthday'))}`;
   if(!isDate(o.anreise))o.anreise='';if(!isDate(o.abreise))o.abreise='';return o}
 // Titel aus geteiltem Text: alles außer dem Link und typischen Floskeln der Apps.
-const titleIn=(t,u)=>String(t||'').replace(u||'@@','').replace(/https?:\/\/\S+/g,'').replace(/^[^:]{0,70}(gefunden|schau|sieh|check out|look at|anschauen|ansehen)[^:]*:\s*/i,'').replace(/\s+/g,' ').trim().slice(0,140);
+// Einladungen und Buchungsbestätigungen aus den Apps: Der Text ist kein Name, deutet aber auf eine schon gebuchte Unterkunft.
+const INVITE=/(hat mit dir|mit dir geteilt|einladung|eingeladen|invited you|shared .*(trip|details)|buchungsbestätigung|bestätigungsnummer|reservierung|bevorstehende[nr]? reise|your (upcoming )?(trip|booking|reservation))/i;
+const titleIn=(t,u)=>INVITE.test(t||'')?'':String(t||'').replace(u||'@@','').replace(/https?:\/\/\S+/g,'').replace(/^[^:]{0,70}(gefunden|schau|sieh|check out|look at|anschauen|ansehen)[^:]*:\s*/i,'').replace(/\s+/g,' ').trim().slice(0,140);
 // Vorschau (Titel, Bild) über den freien Dienst microlink.io: Die Portale erlauben kein direktes Auslesen im Browser.
 // Es wird nur der Link der Unterkunft übertragen. Klappt es nicht, bleiben die Felder einfach zum Selbstausfüllen.
 async function linkPreview(u){if(!u)return null;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
   try{const r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(u),{signal:ac.signal});const j=await r.json();if(j.status!=='success'||!j.data)return null;const d=j.data;
     return{titel:String(d.title||'').slice(0,140),bild:d.image&&d.image.url||'',beschreibung:String(d.description||'').slice(0,300),url:d.url||u}}catch(_){return null}finally{clearTimeout(t)}}
 async function ukPreview(id){const x=get('unterkuenfte',id);if(!x||!x.url)return;const p=await linkPreview(x.url);if(!p)return;const cur=get('unterkuenfte',id);if(!cur)return;
-  const part={vorschau:today()};const generic=!cur.titel||cur.titel===cur.plattform;if(p.titel&&generic)part.titel=p.titel;if(p.bild&&!cur.bild)part.bild=p.bild;
+  const part={vorschau:today()};const generic=!cur.titel||cur.titel===cur.plattform||INVITE.test(cur.titel),bad=/^(vrbo|fewo-?direkt|airbnb|booking\.com|hometogo|app store|google play|onelink|redirect|loading|just a moment|access denied|attention required|error|404)\b/i.test(p.titel||'')||INVITE.test(p.titel||'');if(p.titel&&!bad&&generic)part.titel=p.titel;if(p.bild&&!cur.bild)part.bild=p.bild;
   if(p.url&&p.url!==cur.url){const li=linkInfo(p.url);if(!cur.anreise&&li.anreise){part.anreise=li.anreise;part.abreise=li.abreise}}
   ukMerge(id,part)}
 
@@ -425,7 +427,8 @@ const nights=(a,b)=>isDate(a)&&isDate(b)&&b>a?dayDiff(a,b):0;
 const votes=x=>Object.entries(x.stimmen||{}).filter(([k,v])=>v&&pOf(k));
 const score=x=>votes(x).reduce((s,[,v])=>s+v,0);
 const koms=x=>Object.entries(x.kommentare||{}).filter(([,c])=>c&&c.text).map(([id,c])=>({...c,id})).sort((a,b)=>(a.ts||0)-(b.ts||0));
-const ukName=x=>x.titel||x.ort||x.plattform||'Unterkunft';
+const ukPlat=x=>(x.url&&PLAT.some(([r])=>r.test(hostOf(x.url)))?platOf(x.url):'')||x.plattform||'';
+const ukName=x=>(x.titel&&!INVITE.test(x.titel)?x.titel:'')||x.ort||(ukPlat(x)?'Unterkunft bei '+ukPlat(x):'Unterkunft');
 const priceTxt=(x,n)=>{const p=Number(x.preis);if(!p)return'';if(x.preisArt==='nacht')return `${euro(p)} pro Nacht${n?' · '+euro(p*n)+' gesamt':''}`;return `${euro(p)} gesamt${n?' · '+euro(p/n)+' pro Nacht':''}`};
 const mapsUrl=a=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a);
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
@@ -435,8 +438,8 @@ function ukIdea(x,u){const id=esc(x.id),n=nights(x.anreise,x.abreise),k=me(),my=
   const yes=vs.filter(([,v])=>v>0).map(([p])=>pName(p)),no=vs.filter(([,v])=>v<0).map(([p])=>pName(p));
   const out=u&&isDate(u.von)&&isDate(x.anreise)&&(x.anreise<u.von||(x.abreise||x.anreise)>endOf(u));
   return `<article class="uk${x.status==='verworfen'?' off':''}">
-  <a class="ukimg" ${url?`href="${esc(url)}" target="_blank" rel="noopener"`:''} aria-label="${esc(ukName(x))} öffnen">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(x.plattform||'Link')}</span></a>
-  <div class="ukb"><div class="ukt"><b>${esc(ukName(x))}</b>${x.plattform?`<span class="plat">${esc(x.plattform)}</span>`:''}</div>
+  <a class="ukimg" ${url?`href="${esc(url)}" target="_blank" rel="noopener"`:''} aria-label="${esc(ukName(x))} öffnen">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(ukPlat(x)||'Link')}</span></a>
+  <div class="ukb"><div class="ukt"><b>${esc(ukName(x))}</b>${ukPlat(x)?`<span class="plat">${esc(ukPlat(x))}</span>`:''}</div>
   <div class="mut">${[x.ort&&x.titel?esc(x.ort):'',isDate(x.anreise)?`${fmtK(x.anreise)} – ${isDate(x.abreise)?fmtK(x.abreise):'?'}${n?` · ${n} ${n===1?'Nacht':'Nächte'}`:''}`:'',priceTxt(x,n)].filter(Boolean).join(' · ')}</div>
   ${out?'<div class="mut late">liegt nicht ganz im Reisezeitraum</div>':''}
   ${x.notiz?`<div class="uknote">${esc(x.notiz)}</div>`:''}
@@ -445,7 +448,7 @@ function ukIdea(x,u){const id=esc(x.id),n=nights(x.anreise,x.abreise),k=me(),my=
   <div class="kom">${(open?ks:ks.slice(-1)).map(c=>`<div class="km"><b>${esc(pName(c.wer)||'?')}</b> ${esc(c.text)} <span class="mut">${c.ts?fmtK(ds(new Date(c.ts))):''}</span>${c.wer===k?` <button type="button" class="ib" data-act="ukKomDel" data-id="${id}" data-k="${esc(c.id)}" aria-label="Kommentar löschen">×</button>`:''}</div>`).join('')}
   ${ks.length>1&&!open?`<button type="button" class="lnk" data-act="ukKomAll" data-id="${id}">alle ${ks.length} Kommentare</button>`:''}
   <form class="add kadd" data-form="ukKom" data-id="${id}"><input id="kom-${id}" name="t" placeholder="Kommentar …" aria-label="Kommentar zu ${esc(ukName(x))}" autocomplete="off"><button class="btn g s">Senden</button></form></div>
-  <div class="ukacts">${url?`<a class="btn g s" href="${esc(url)}" target="_blank" rel="noopener">Ansehen</a>`:''}<button type="button" class="btn g s" data-act="ukEdit" data-id="${id}">Bearbeiten</button>${x.status==='verworfen'?`<button type="button" class="btn g s" data-act="ukBack" data-id="${id}">Wieder aufnehmen</button>`:`<button type="button" class="btn g s" data-act="ukOff" data-id="${id}">Verwerfen</button><span class="sp"></span><button type="button" class="btn s" data-act="ukBook" data-id="${id}">Gebucht</button>`}</div>
+  <div class="ukacts">${x.status==='verworfen'?`<button type="button" class="btn g s" data-act="ukBack" data-id="${id}">Wieder aufnehmen</button>`:`<button type="button" class="btn s" data-act="ukBook" data-id="${id}">Gebucht</button>`}${url?`<a class="btn g s" href="${esc(url)}" target="_blank" rel="noopener">Ansehen</a>`:''}<span class="sp"></span><button type="button" class="lnk" data-act="ukEdit" data-id="${id}">Bearbeiten</button>${x.status==='verworfen'?'':`<button type="button" class="lnk" data-act="ukOff" data-id="${id}">Verwerfen</button>`}</div>
   ${x.von?`<p class="mut by">gemerkt von ${esc(pName(x.von)||'?')}${x.ts?' am '+fmtK(ds(new Date(x.ts))):''}</p>`:''}</div></article>`}
 
 function ukBooked(x,u){const b=x.buchung||{},id=esc(x.id),n=nights(b.ein,b.aus),t=today(),fs=Array.isArray(b.dateien)?b.dateien:[];
@@ -454,13 +457,13 @@ function ukBooked(x,u){const b=x.buchung||{},id=esc(x.id),n=nights(b.ein,b.aus),
   const out=u&&isDate(b.ein)&&(!isDate(u.von)||b.ein<u.von||(b.aus||b.ein)>endOf(u));
   const row=(l,v)=>v?`<div class="kv"><span>${l}</span><span>${v}</span></div>`:'';
   return `<article class="uk booked"><div class="ukb">
-  <div class="ukt"><span class="st st-genehmigt">gebucht</span><b>${esc(ukName(x))}</b>${x.plattform?`<span class="plat">${esc(x.plattform)}</span>`:''}</div>
+  <div class="ukt"><span class="st st-genehmigt">gebucht</span><b>${esc(ukName(x))}</b>${ukPlat(x)?`<span class="plat">${esc(ukPlat(x))}</span>`:''}</div>
   <div class="kvs">${row('Check-in',isDate(b.ein)?esc(fmt(b.ein))+(b.einZeit?' ab '+esc(b.einZeit):''):'')}${row('Check-out',isDate(b.aus)?esc(fmt(b.aus))+(b.ausZeit?' bis '+esc(b.ausZeit):'')+(n?` · ${n} ${n===1?'Nacht':'Nächte'}`:''):'')}
   ${row('Adresse',b.adresse?`<a href="${mapsUrl(b.adresse)}" target="_blank" rel="noopener">${esc(b.adresse)}</a>`:'')}
   ${row('Buchungsnr.',b.nr?`<span class="sel">${esc(b.nr)}</span> <button type="button" class="lnk" data-act="ukCopy" data-k="${esc(b.nr)}">kopieren</button>`:'')}
   ${row('Preis',[Number(b.preis)?euro(b.preis):'',pay].filter(Boolean).join(' · '))}${row('Restzahlung',isDate(b.rest)&&b.bezahlt!=='bezahlt'?'fällig am '+fmtK(b.rest):'')}
   ${row('Storno',st)}${row('Gastgeber',b.kontakt?esc(b.kontakt).replace(/(\+?\d[\d \/-]{6,}\d)/g,m=>`<a href="tel:${m.replace(/[^\d+]/g,'')}">${m}</a>`):'')}
-  ${row('Buchung',safeUrl(b.link)?`<a href="${esc(b.link)}" target="_blank" rel="noopener">in der ${esc(x.plattform||'Buchungs')}-App öffnen</a>`:safeUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Unterkunft ansehen</a>`:'')}
+  ${row('Buchung',safeUrl(b.link)?`<a href="${esc(b.link)}" target="_blank" rel="noopener">in der ${esc(ukPlat(x)||'Buchungs')}-App öffnen</a>`:safeUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Unterkunft ansehen</a>`:'')}
   ${row('Bestätigung',fs.map(f=>`<span class="file"><button type="button" class="lnk" data-act="ukFile" data-id="${id}" data-k="${esc(f.id)}">${esc(f.name||'Anhang')}</button></span>`).join(' '))}</div>
   ${b.notiz?`<div class="uknote">${esc(b.notiz)}</div>`:''}
   ${out?`<p class="mut late">Die Reise ist ${u&&isDate(u.von)?`für ${fmtK(u.von)} – ${fmtK(endOf(u))} eingetragen`:'noch ohne Datum'}. <button type="button" class="lnk" data-act="ukTripDates" data-id="${id}">Reisedaten an die Buchung anpassen</button></p>`:''}
@@ -496,7 +499,7 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
   `<div class="two">${fld('Anreise',inp('anreise',x.anreise,'type="date"'))}${fld('Abreise',inp('abreise',x.abreise,'type="date"'))}</div>`+
   `<div class="two">${fld('Preis €',inp('preis',x.preis,'type="number" step="any" min="0" inputmode="decimal"'))}${fld('Preis gilt',`<select name="preisArt"><option value="gesamt" ${x.preisArt!=='nacht'?'selected':''}>für den ganzen Aufenthalt</option><option value="nacht" ${x.preisArt==='nacht'?'selected':''}>pro Nacht</option></select>`)}</div>`+
   fld('Notiz',`<textarea name="notiz" style="min-height:60px" placeholder="z. B. Hund erlaubt, Strand 300 m, Sauna">${esc(x.notiz)}</textarea>`)+
-  `<input type="hidden" name="plattform" value="${esc(x.plattform)}"><p class="mut" id="ukhint">${n?'Name, Bild und Zeitraum werden aus dem Link geholt, soweit die Seite es zulässt. Alles lässt sich auch selbst eintragen.':''}</p>`,
+  (n?`<label class="cb"><input type="checkbox" name="schon" ${x.schonGebucht?'checked':''}> Schon gebucht, gleich die Buchungsdaten eintragen</label>`:'')+`<input type="hidden" name="plattform" value="${esc(x.plattform)}"><p class="mut" id="ukhint">${n?'Name, Bild und Zeitraum werden aus dem Link geholt, soweit die Seite es zulässt. Alles lässt sich auch selbst eintragen.':''}</p>`,
   fd=>{let r=g(fd,'reise');const url=urlIn(g(fd,'url'))||g(fd,'url'),li=url?linkInfo(url):{};
     const o={...x,url,titel:g(fd,'titel'),ort:g(fd,'ort'),anreise:g(fd,'anreise'),abreise:g(fd,'abreise'),preis:g(fd,'preis')===''?'':Number(g(fd,'preis').replace(',','.'))||'',preisArt:g(fd,'preisArt')||'gesamt',notiz:g(fd,'notiz'),plattform:li.plattform||x.plattform||''};
     if(!o.url&&!o.titel&&!o.ort)return false;if(o.abreise&&o.anreise&&o.abreise<o.anreise)o.abreise='';
@@ -505,14 +508,14 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
     o.reise=r;let nid;
     if(n){o.von=me();o.ts=Date.now();o.stimmen=o.von?{[o.von]:1}:{};o.kommentare={};nid=put('unterkuenfte',o)}
     // Beim Bearbeiten nur die Felder des Dialogs schreiben, damit inzwischen abgegebene Stimmen und Kommentare bleiben.
-    else{const{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise}=o;ukMerge(x.id,{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise});nid=x.id}Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id)});
+    else{const{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise}=o;ukMerge(x.id,{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise});nid=x.id}const schon=n&&fd.has('schon');Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id);if(schon)setTimeout(()=>{const y=get('unterkuenfte',id);y&&ukBookForm(y)},60)});
     trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
     if(tab!=='urlaub')go('urlaub');else render()},
   n?null:()=>ukRemove(x.id),'Unterkunft löschen');
   if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();ukFillFromText(t,'')}catch(_){$('#ukhint').textContent='Einfügen nicht erlaubt. Bitte den Link ins Feld drücken und „Einfügen“ wählen.'}})},0)}
 // Füllt den Dialog aus einem geteilten oder eingefügten Text.
 function ukFillFromText(text,title){const f=$('#mf'),u=urlIn(text)||urlIn(title);if(!f)return;const set=(n,v)=>{const i=f.elements[n];if(i&&v&&!i.value)i.value=v};
-  if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt)}
+  if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt);if(INVITE.test(text+' '+title)&&f.elements.schon){f.elements.schon.checked=true;set('notiz',String(text).replace(u,'').trim())}}
 function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const u=urlIn(f.elements.url.value);if(!u)return;if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
   f.elements.plattform.value=li.plattform||'';['anreise','abreise'].forEach(k=>{if(li[k]&&!f.elements[k].value)f.elements[k].value=li[k]});
   if(li.anreise&&f.elements.reise){const r=guessTrip(li.anreise,li.abreise);if(r){f.elements.reise.value=r;ukTripSel()}}
@@ -522,7 +525,7 @@ $('#mb').addEventListener('input',e=>{if(e.target.name==='url')ukLinkChanged()})
 $('#mb').addEventListener('change',e=>{if(e.target.name==='reise')ukTripSel()});
 
 /* Dialog: Buchung festhalten */
-function ukBookForm(x){const b={ein:x.anreise||'',aus:x.abreise||'',preis:x.preis&&x.preisArt==='nacht'&&nights(x.anreise,x.abreise)?Number(x.preis)*nights(x.anreise,x.abreise):x.preis||'',bezahlt:'offen',...(x.buchung||{})},fs=Array.isArray(b.dateien)?b.dateien:[];
+function ukBookForm(x){const ru=get('urlaub',x.reise)||{},b={ein:x.anreise||(isDate(ru.von)?ru.von:''),aus:x.abreise||(isDate(ru.von)?endOf(ru):''),preis:x.preis&&x.preisArt==='nacht'&&nights(x.anreise,x.abreise)?Number(x.preis)*nights(x.anreise,x.abreise):x.preis||'',bezahlt:'offen',...(x.buchung||{})},fs=Array.isArray(b.dateien)?b.dateien:[];
   modal(x.status==='gebucht'?'Buchung bearbeiten':`Gebucht: ${ukName(x)}`,
   `<div class="two">${fld('Check-in',inp('ein',b.ein,'type="date" required'))}${fld('ab Uhrzeit',inp('einZeit',b.einZeit,'type="time"'))}</div><div class="two">${fld('Check-out',inp('aus',b.aus,'type="date" required'))}${fld('bis Uhrzeit',inp('ausZeit',b.ausZeit,'type="time"'))}</div>`+
   fld('Adresse',`<textarea name="adresse" style="min-height:56px">${esc(b.adresse)}</textarea>`)+
@@ -585,7 +588,7 @@ let shared=null;
   if(q.has('url')||q.has('text')||q.has('title')){q.delete('url');q.delete('text');q.delete('title');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}
 let shT;function sharedCheck(){if(!shared)return;clearTimeout(shT);shT=setTimeout(()=>{if(!shared||cur||state!=='ok'||!loaded.has('urlaub')||!loaded.has('unterkuenfte')||(store&&store.mode==='firebase'&&!store.user))return;
   const s=shared;shared=null;hiClose();const dup=UKS().find(x=>x.url===s.url);if(dup){trip=dup.reise;tTab='unterkunft';go('urlaub');ukMsg='Diesen Link habt ihr schon gemerkt.';render();return}
-  const li=linkInfo(s.url);ukForm(null,{url:s.url,plattform:li.plattform,anreise:li.anreise,abreise:li.abreise,titel:titleIn(s.text,s.url)||titleIn(s.title,s.url)})},400)}
+  const li=linkInfo(s.url);const inv=INVITE.test(s.text+' '+s.title);ukForm(null,{url:s.url,plattform:li.plattform,anreise:li.anreise,abreise:li.abreise,titel:titleIn(s.text,s.url)||titleIn(s.title,s.url),schonGebucht:inv,notiz:inv?String(s.text||s.title).replace(s.url,'').trim():''})},400)}
 
 /* ---------- Ereignisse ---------- */
 const M=$('#main');

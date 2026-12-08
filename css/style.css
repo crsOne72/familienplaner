@@ -290,7 +290,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
   .side nav#nav{display:none}
   .ov{z-index:30}
   .side{padding-bottom:12px}
-  main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--black);padding:0 4px env(safe-area-inset-bottom)}
   .bnav a,.bnav button{display:flex;align-items:center;justify-content:center;min-height:56px;color:#c8c8c8;text-decoration:none;font:inherit;font-size:13.5px;background:none;border:0;border-top:3px solid transparent;cursor:pointer;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bnav .on{color:#fff;font-weight:600;border-top-color:var(--orange)}
@@ -348,7 +348,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .kadd{margin:4px 0 0}.kadd input{min-height:36px;font-size:14px}
 .lnk{font:inherit;font-size:13px;border:0;background:none;padding:0;color:var(--soft);text-decoration:underline;text-underline-offset:3px;cursor:pointer;justify-self:start}
 .lnk:hover{color:var(--ink)}
-.ukacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.ukacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:8px}
+.ukacts .lnk{font-size:14px;min-height:36px}
 .ukacts a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .by{font-size:12px;margin:0}
 .kvs{display:grid;gap:4px;margin:6px 0 2px}
