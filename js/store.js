@@ -4,7 +4,18 @@
 //  - firebase: Daten liegen in Firestore, alle angemeldeten Familienmitglieder sehen dieselben Daten live
 import { CONFIG } from './config.js';
 
-export const COLS = ['termine','essen','einkauf','notizen','erinnerungen','kontakte','urlaub','arbeitsurlaub','familie'];
+export const COLS = ['termine','essen','einkauf','notizen','erinnerungen','kontakte','urlaub','arbeitsurlaub','familie','unterkuenfte'];
+// Anhänge (z. B. Buchungsbestätigungen) liegen in einer eigenen Sammlung "dateien" und werden nur bei Bedarf geladen.
+const FILES = 'dateien';
+
+// Verschmilzt b in a (verschachtelte Objekte werden zusammengeführt, alles andere ersetzt).
+export function deepMerge(a, b) {
+  const o = { ...(a || {}) };
+  for (const [k, v] of Object.entries(b || {})) {
+    o[k] = v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? deepMerge(o[k], v) : v;
+  }
+  return o;
+}
 const FIREBASE_VERSION = '13.4.0';
 
 // onData(sammlung, liste) wird bei jeder Änderung aufgerufen.
@@ -34,7 +45,16 @@ function localStore(onData, onState) {
       if (i >= 0) a[i] = v; else a.push(v);
       save(); if (!quiet) onData(c, a.slice());
     },
-    async del(c, id) { S[c] = S[c].filter(x => x.id !== id); save(); onData(c, S[c].slice()); }
+    async del(c, id) { S[c] = S[c].filter(x => x.id !== id); save(); onData(c, S[c].slice()); },
+    // Teil-Änderung: nur die übergebenen Felder (auch verschachtelt) werden überschrieben.
+    async merge(c, id, part) {
+      const a = S[c], i = a.findIndex(x => x.id === id), v = { ...deepMerge(i >= 0 ? a[i] : {}, part), id };
+      if (i >= 0) a[i] = v; else a.push(v);
+      save(); onData(c, a.slice());
+    },
+    async putFile(id, body) { localStorage.setItem('familienplaner-datei-' + id, JSON.stringify(body)); },
+    async getFile(id) { try { return JSON.parse(localStorage.getItem('familienplaner-datei-' + id) || 'null'); } catch (e) { return null; } },
+    async delFile(id) { localStorage.removeItem('familienplaner-datei-' + id); }
   };
 }
 
@@ -60,7 +80,13 @@ async function firebaseStore(onData, onState) {
     }),
     logout: () => A.signOut(auth),
     async put(c, id, body) { await F.setDoc(F.doc(col(c), id), body); },
-    async del(c, id) { await F.deleteDoc(F.doc(col(c), id)); }
+    async del(c, id) { await F.deleteDoc(F.doc(col(c), id)); },
+    // Teil-Änderung: Firestore führt verschachtelte Felder zusammen. So überschreiben sich zwei Personen nicht,
+    // wenn sie gleichzeitig abstimmen oder kommentieren.
+    async merge(c, id, part) { await F.setDoc(F.doc(col(c), id), part, { merge: true }); },
+    async putFile(id, body) { await F.setDoc(F.doc(col(FILES), id), body); },
+    async getFile(id) { const d = await F.getDoc(F.doc(col(FILES), id)); return d.exists() ? d.data() : null; },
+    async delFile(id) { await F.deleteDoc(F.doc(col(FILES), id)); }
   };
   // Einmalige Übernahme: Was vor der Firebase-Einrichtung nur lokal in diesem Browser gespeichert war,
   // wird beim ersten Anmelden hochgeladen. Einträge, die es in Firebase schon gibt, bleiben unverändert.
