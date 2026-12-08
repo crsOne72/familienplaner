@@ -2,8 +2,8 @@
 // Eigene Dateien: erst Netz (immer aktuell), bei fehlender Verbindung aus dem Speicher.
 // Schrift und Firebase-Bibliothek: erst Speicher (ändern sich nicht).
 // Die Daten selbst puffert Firestore getrennt davon im Browser.
-const CACHE = 'familienplaner-v2';
-const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/config.js', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
+const CACHE = 'familienplaner-v3';
+const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/config.js', './js/update.js', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
 const LONG = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/', 'https://www.gstatic.com/firebasejs/'];
 
 self.addEventListener('install', e => {
