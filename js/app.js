@@ -1,7 +1,7 @@
 // Familienplaner – Hauptlogik
 // Ansichten: Übersicht, Kalender (Monat/Jahr), Urlaub, Essensplan, Einkauf, Erinnerungen & Notizen, Kontakte.
 // Daten kommen über js/store.js (lokal oder Firebase).
-import { createStore, COLS } from './store.js';
+import { createStore, COLS, deepMerge } from './store.js';
 
 // Beschriftet Tabellenzellen für die gestapelte Handy-Ansicht.
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
@@ -99,7 +99,7 @@ const dayInfo=d=>{const h=holOn(d),f=ferOn(d),fr=f?pers().filter(p=>p.ferienfrei
 /* ---------- Zustand ---------- */
 const TABS=[['uebersicht','Übersicht'],['kalender','Kalender'],['urlaub','Urlaub'],['essen','Essensplan'],['einkauf','Einkauf'],['merkzettel','Erinnerungen & Notizen'],['kontakte','Kontakte']];
 const now=new Date();
-let shopMsg='',tab='uebersicht',calM=new Date(now.getFullYear(),now.getMonth(),1),sel=today(),flt='alle',wk=monday(now),q='',calV='monat',yr=now.getFullYear(),tlS=new Date(now.getFullYear(),now.getMonth(),1),tlD=null,trip=null,tTab='notizen',packF='alle',auY=now.getFullYear(),cpyMsg='';
+let shopMsg='',tab='uebersicht',calM=new Date(now.getFullYear(),now.getMonth(),1),sel=today(),flt='alle',wk=monday(now),q='',calV='monat',yr=now.getFullYear(),tlS=new Date(now.getFullYear(),now.getMonth(),1),tlD=null,trip=null,tTab='unterkunft',packF='alle',auY=now.getFullYear(),cpyMsg='';
 const mealOf=d=>{const x=pd(d),doc=get('essen',wkId(x));return doc&&doc.tage&&doc.tage[(x.getDay()+6)%7]||{}};
 const nextFer=t=>FERIEN.find(f=>f[2]>=t);
 
@@ -107,7 +107,7 @@ const nextFer=t=>FERIEN.find(f=>f[2]>=t);
 function monthGrid(m,mini){const y=m.getFullYear(),mo=m.getMonth(),t=today(),off=(m.getDay()+6)%7,dim=new Date(y,mo+1,0).getDate(),n=Math.ceil((off+dim)/7)*7,st=addD(m,-off);let c='';
   for(let i=0;i<n;i++){const x=addD(st,i),d=ds(x),ev=evOn(d),tr=tripOn(d),au=auOn(d),h=holOn(d),fr=ferRow(d),f=fr?fr[0]:'';
     const fl=fr&&(d===fr[1]||x.getDate()===1||x.getDay()===1);
-    const labs=[...(h?[`<span class="lab hl">${h}</span>`]:[]),...(fl?[`<span class="lab fl">${f}</span>`]:[]),...tr.map(u=>`<span class="lab fill" style="--c:${tripCol(u)}">${esc(u.titel||u.ziel||'Reise')}</span>`),...au.map(a=>`<span class="lab${a.status==='genehmigt'?'':' dash'}" style="--c:${pCol(a.wer)}">Urlaub ${esc(pName(a.wer))}</span>`),...ev.map(e=>`<span class="lab" style="--c:${evCol(e)}">${e.zeit&&!e.ganz?esc(e.zeit)+' ':''}${esc(e.titel)}</span>`)];
+    const labs=[...(h?[`<span class="lab hl">${h}</span>`]:[]),...(fl?[`<span class="lab fl">${f}</span>`]:[]),...tr.map(u=>`<span class="lab fill" style="--c:${tripCol(u)}">${esc(u.titel||u.ziel||'Reise')}</span>`),...au.map(a=>`<span class="lab${a.status==='genehmigt'?'':' dash'}" style="--c:${pCol(a.wer)}">Urlaub ${esc(pName(a.wer))}</span>`),...ukLabs(d),...ev.map(e=>`<span class="lab" style="--c:${evCol(e)}">${e.zeit&&!e.ganz?esc(e.zeit)+' ':''}${esc(e.titel)}</span>`)];
     c+=`<button type="button" class="day${x.getDay()===0?' sun':''}${x.getMonth()!==mo?' out':''}${d===t?' today':''}${d===sel&&!mini?' sel':''}${f?' fer':''}${h?' hol':''}" data-act="${mini?'dayGo':'day'}" data-d="${d}" aria-label="${fmt(d)}${h?', '+h:''}${f?', '+f:''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u=>`<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a=>`<i class="rb${a.status==='genehmigt'?'':' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${ev.slice(0,5).map(e=>`<i style="--c:${evCol(e)}"></i>`).join('')}</span><span class="labs">${labs.slice(0,4).join('')}${labs.length>4?`<span class="mut">+${labs.length-4}</span>`:''}</span></button>`}
   return `<div class="cal${mini?' mini':''}">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<b>${w}</b>`).join('')}${c}</div>`}
 const legend=()=>`<div class="legend"><button class="btn g s" data-act="flt" data-k="alle" aria-pressed="${flt==='alle'}">Alle</button>${pers().map(p=>`<button class="btn g s" data-act="flt" data-k="${esc(p.k)}" aria-pressed="${flt===p.k}"><span class="chip" style="--c:${col(p.col)}">${esc(p.name)}</span></button>`).join('')}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
@@ -124,12 +124,12 @@ function vUeb(){const t=today(),days=[...Array(7)].map((_,i)=>ds(addD(new Date()
   const evT=evOn(t,true),trT=tripOn(t,true),auT=auOn(t,true),m=mealOf(t),mm=mealOf(days[1]);
   const due=S.erinnerungen.filter(r=>!r.erledigt&&isDate(r.faellig)&&r.faellig<=t).sort(byF),shop=S.einkauf.filter(x=>!x.erledigt);
   const heute=`<section class="card today-card"><div class="bar"><h3 class="sp" style="margin:0">Heute</h3><button class="btn g s" data-act="meinTag">Mein Tag</button><button class="btn s" data-act="newEv" data-d="${t}">+ Termin</button></div>${dayInfo(t)}
-    <div class="list">${trT.map(tripHtml).join('')}${auT.map(auHtml).join('')}${evT.length?evT.map(evHtml).join(''):'<p class="empty">Heute keine Termine.</p>'}</div>
+    <div class="list">${trT.map(tripHtml).join('')}${ukDay(t,true).map(ukHtml).join('')}${auT.map(auHtml).join('')}${evT.length?evT.map(evHtml).join(''):'<p class="empty">Heute keine Termine.</p>'}</div>
     <div class="tgrid"><a href="#essen" class="tbox"><span class="mut">Mittagessen</span><b>${m.gericht?esc(m.gericht):'noch nichts geplant'}</b>${mm.gericht?`<span class="mut">morgen: ${esc(mm.gericht)}</span>`:''}</a>
     <a href="#einkauf" class="tbox"><span class="mut">Einkaufszettel</span><b>${shop.length?shop.length+' offen':'alles eingekauft'}</b>${shop.length?`<span class="mut">${esc(shop.slice(0,4).map(x=>x.text).join(', '))}${shop.length>4?' …':''}</span>`:''}</a></div>
     ${due.length?`<h3 style="margin-top:18px">Fällig</h3><div class="list">${due.map(remHtml).join('')}</div>`:''}</section>`;
   // nächste Tage (ab morgen)
-  const up=days.slice(1).map((d,i)=>{const l=evOn(d,true),h=holOn(d),st=[...tripOn(d,true).filter(u=>u.von===d),...[]];if(!l.length&&!h&&!st.length)return'';return `<div class="dh">${i===0?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+st.map(tripHtml).join('')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten Tagen.</p>';
+  const up=days.slice(1).map((d,i)=>{const l=evOn(d,true),h=holOn(d),st=[...tripOn(d,true).filter(u=>u.von===d),...[]],uk=ukDay(d,true).filter(([,k])=>k!=='da');if(!l.length&&!h&&!st.length&&!uk.length)return'';return `<div class="dh">${i===0?'Morgen':fmt(d)}${h?` · <span class="hl">${h}</span>`:''}</div>`+st.map(tripHtml).join('')+uk.map(ukHtml).join('')+l.map(evHtml).join('')}).join('')||'<p class="empty">Keine Termine in den nächsten Tagen.</p>';
   const rem=S.erinnerungen.filter(r=>!r.erledigt&&!(isDate(r.faellig)&&r.faellig<=t)).sort(byF).slice(0,5);
   const nx=S.urlaub.filter(u=>isDate(u.von)&&endOf(u)>=t).sort((a,b)=>a.von.localeCompare(b.von))[0],nf=nextFer(t),pin=S.notizen.filter(n=>n.angeheftet).slice(0,2);
   const cm=new Date(now.getFullYear(),now.getMonth(),1);
@@ -146,7 +146,7 @@ function vKalender(){const tg=`<span role="group" aria-label="Ansicht" style="di
   if(calV==='jahr')return vJahr(tg);
   const l=evOn(sel),tr=tripOn(sel),au=auOn(sel);
   return `<div class="bar"><button class="ib" data-act="mon" data-n="-1" aria-label="Voriger Monat">‹</button><h2 style="margin:0">${MON[calM.getMonth()]} ${calM.getFullYear()}</h2><button class="ib" data-act="mon" data-n="1" aria-label="Nächster Monat">›</button><button class="btn g s" data-act="mon" data-n="0">Heute</button>${tg}<span class="sp"></span><button class="btn" data-act="newEv" data-d="${sel}">+ Termin</button></div>${legend()}
-  <div class="split">${monthGrid(calM)}<section class="card"><h3>${esc(fmtL(sel))}</h3>${dayInfo(sel)}<div class="list">${tr.map(tripHtml).join('')}${au.map(auHtml).join('')}${l.length?l.map(evHtml).join(''):'<p class="empty">Keine Termine an diesem Tag.</p>'}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-act="newEv" data-d="${sel}">+ Termin</button><button class="btn g s" data-act="auNew" data-d="${sel}">+ Urlaub beim Arbeitgeber</button></p></section></div>`}
+  <div class="split">${monthGrid(calM)}<section class="card"><h3>${esc(fmtL(sel))}</h3>${dayInfo(sel)}<div class="list">${tr.map(tripHtml).join('')}${ukDay(sel).map(ukHtml).join('')}${au.map(auHtml).join('')}${l.length?l.map(evHtml).join(''):'<p class="empty">Keine Termine an diesem Tag.</p>'}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-act="newEv" data-d="${sel}">+ Termin</button><button class="btn g s" data-act="auNew" data-d="${sel}">+ Urlaub beim Arbeitgeber</button></p></section></div>`}
 
 function vJahr(tg){const t=today();let ms='';
   for(let mo=0;mo<12;mo++){const m=new Date(yr,mo,1),off=(m.getDay()+6)%7,dim=new Date(yr,mo+1,0).getDate();let c='';for(let i=0;i<off;i++)c+='<span></span>';
@@ -234,7 +234,8 @@ function tripDetail(u){if(!u)return `<section class="card"><h3>Keine Reise ausge
   const id=esc(u.id),n=isDate(u.von)?dayDiff(u.von,endOf(u))+1:0,pk=u.packliste||[],au=u.aufgaben||[],bp=(u.budget&&u.budget.posten)||[];
   const cnt=L=>L.length?` (${L.filter(x=>x.erledigt).length}/${L.length})`:'';
   let body='';
-  if(tTab==='notizen')body=`<label class="fld"><span>Notizen zur Reise</span><textarea id="tf-notizen" data-tf="notizen" placeholder="Unterkunft, Adresse, Buchungsnummern, Ideen …">${esc(u.notizen)}</textarea></label>`;
+  if(tTab==='unterkunft')body=ukTab(u);
+  else if(tTab==='notizen')body=`<label class="fld"><span>Notizen zur Reise</span><textarea id="tf-notizen" data-tf="notizen" placeholder="Unterkunft, Adresse, Buchungsnummern, Ideen …">${esc(u.notizen)}</textarea></label>`;
   else if(tTab==='pack'||tTab==='aufg'){const k=tTab==='pack'?'packliste':'aufgaben',t=today();const L=(u[k]||[]).map((x,i)=>({...x,i})).filter(x=>k!=='packliste'||packF==='alle'||!x.person||x.person===packF).sort((a,b)=>k==='aufgaben'?((a.erledigt?1:0)-(b.erledigt?1:0)||(a.faellig||'9').localeCompare(b.faellig||'9')):0);
     body=(k==='packliste'?`<div class="legend"><button class="btn g s" data-act="packF" data-k="alle" aria-pressed="${packF==='alle'}">Alle</button>${pers().filter(p=>(u.teilnehmer||[]).includes(p.k)).map(p=>`<button class="btn g s" data-act="packF" data-k="${esc(p.k)}" aria-pressed="${packF===p.k}">${esc(p.name)}</button>`).join('')}</div>`:'')+
     `<div class="list">${L.length?L.map(x=>{const late=k==='aufgaben'&&!x.erledigt&&isDate(x.faellig)&&x.faellig<t;return `<div class="item"><button class="chk${x.erledigt?' on':''}" data-act="tripChk" data-id="${id}" data-k="${k}" data-i="${x.i}" aria-label="${esc(x.text)}">${x.erledigt?'✓':''}</button><span class="grow${x.erledigt?' done':''}">${esc(x.text)} ${chips(x.person?[x.person]:[])}${isDate(x.faellig)?`<span class="mut ${late?'late':''}"> ${late?'überfällig seit':'bis'} ${fmtK(x.faellig)}</span>`:''}</span><button class="ib" data-act="tripDel" data-id="${id}" data-k="${k}" data-i="${x.i}" aria-label="Entfernen">×</button></div>`}).join(''):`<p class="empty">${k==='packliste'?'Packliste ist leer.':'Keine Aufgaben.'}</p>`}</div>
@@ -252,11 +253,11 @@ function tripDetail(u){if(!u)return `<section class="card"><h3>Keine Reise ausge
   <h3>Wer fährt mit?</h3><div class="pick">${pers().map(p=>`<label class="pk" style="--c:${col(p.col)}"><input type="checkbox" data-tn="${esc(p.k)}" ${(u.teilnehmer||[]).includes(p.k)?'checked':''}><span>${esc(p.name)}</span></label>`).join('')}</div>
   ${coverage(u)}
   <h3 style="margin-top:12px">Farbe</h3><div class="pick">${TRIPCOL.map(c=>`<button type="button" class="sw${tripCol(u)===c?' on':''}" style="background:${c}" data-act="tripCol" data-id="${id}" data-k="${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
-  <div class="ttabs" role="tablist">${[['notizen','Notizen'],['pack','Packliste'+cnt(pk)],['budget','Budget'],['aufg','Aufgaben'+cnt(au)]].map(([k,l])=>`<button role="tab" data-act="tTab" data-k="${k}" aria-selected="${tTab===k}">${l}</button>`).join('')}</div>${body}
+  <div class="ttabs" role="tablist">${[['unterkunft','Unterkünfte'+(ukOf(u.id).filter(x=>x.status!=='verworfen').length?' ('+ukOf(u.id).filter(x=>x.status!=='verworfen').length+')':'')],['notizen','Notizen'],['pack','Packliste'+cnt(pk)],['budget','Budget'],['aufg','Aufgaben'+cnt(au)]].map(([k,l])=>`<button role="tab" data-act="tTab" data-k="${k}" aria-selected="${tTab===k}">${l}</button>`).join('')}</div>${body}
   <div class="acts" style="margin-top:20px"><button class="btn g s" data-act="ics" data-id="${id}">Als Kalendertermin kopieren</button><span class="sp"></span><button class="btn g s" data-act="tripDelete" data-id="${id}">Reise löschen</button></div><p class="mut" role="status">${esc(cpyMsg)}</p></section>`}
 
 function vUrlaub(){const t=today(),all=S.urlaub.slice().sort((a,b)=>(a.von||'9').localeCompare(b.von||'9')),fut=all.filter(u=>!isDate(u.von)||endOf(u)>=t),past=all.filter(u=>isDate(u.von)&&endOf(u)<t).reverse();
-  const it=u=>`<button class="trp${u.id===trip?' on':''}" style="--c:${tripCol(u)}" data-act="tripSel" data-id="${esc(u.id)}"><span class="tt"><b>${esc(u.titel||'Ohne Titel')}</b><span class="cd">${!isDate(u.von)?'':u.von>t?'in '+dayDiff(t,u.von)+' Tagen':endOf(u)>=t?'läuft gerade':'vorbei'}</span></span><small>${esc(u.ziel||'Ziel offen')} · ${isDate(u.von)?fmtK(u.von)+' – '+fmtK(endOf(u)):'Datum fehlt'}</small></button>`;
+  const it=u=>`<button class="trp${u.id===trip?' on':''}" style="--c:${tripCol(u)}" data-act="tripSel" data-id="${esc(u.id)}"><span class="tt"><b>${esc(u.titel||'Ohne Titel')}</b><span class="cd">${!isDate(u.von)?'':u.von>t?'in '+dayDiff(t,u.von)+' Tagen':endOf(u)>=t?'läuft gerade':'vorbei'}</span></span><small>${esc(u.ziel||'Ziel offen')} · ${isDate(u.von)?fmtK(u.von)+' – '+fmtK(endOf(u)):'Datum fehlt'}${(()=>{const L=ukOf(u.id),b=L.filter(x=>x.status==='gebucht').length,i=L.filter(x=>x.status==='idee'||!x.status).length;return b?` · Unterkunft gebucht`:i?` · ${i} Unterkunftsidee${i>1?'n':''}`:''})()}</small></button>`;
   return `<div class="bar head"><h2 class="sp" style="margin:0">Urlaubsplanung</h2><button class="btn g" data-act="auNew">+ Urlaub beim Arbeitgeber</button><button class="btn" data-act="tripNew">+ Reise planen</button></div>
   ${timeline()}<div class="split tsplit" style="margin-top:20px"><div><h3>Reisen</h3><div class="trips">${fut.length?fut.map(it).join(''):'<p class="empty">Noch keine Reise geplant.</p>'}</div>${past.length?`<details style="margin-top:10px"><summary>Vergangene Reisen (${past.length})</summary><div class="trips">${past.map(it).join('')}</div></details>`:''}</div>${tripDetail(get('urlaub',trip))}</div>
   <div style="margin-top:20px">${auSection()}</div>`}
@@ -285,7 +286,7 @@ const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 
 /* ---------- Dialog ---------- */
 let cur=null;
-function modal(title,body,onSave,onDel){$('#mt').textContent=title;$('#mb').innerHTML=body;const d=$('#mdel');d.hidden=!onDel;d.textContent='Löschen';d.dataset.arm='';cur={onSave,onDel};$('#ov').classList.add('on');setTimeout(()=>{const f=$('#mb').querySelector('input:not([type=checkbox]),textarea');f&&f.focus()},30)}
+function modal(title,body,onSave,onDel,delLabel){$('#mt').textContent=title;$('#mb').innerHTML=body;const d=$('#mdel');d.hidden=!onDel;d.textContent=delLabel||'Löschen';d.dataset.arm='';cur={onSave,onDel};$('#ov').classList.add('on');setTimeout(()=>{const f=$('#mb').querySelector('input:not([type=checkbox]),textarea');f&&f.focus()},30)}
 function close(){$('#ov').classList.remove('on');cur=null}
 $('#mx').addEventListener('click',close);
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
@@ -314,7 +315,7 @@ function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Ko
   fd=>{if(!g(fd,'name'))return false;put('kontakte',{id:c.id,name:g(fd,'name'),kat:g(fd,'kat'),tel:g(fd,'tel'),tel2:g(fd,'tel2'),mail:g(fd,'mail'),adr:g(fd,'adr'),notiz:g(fd,'notiz')})},n?null:()=>del('kontakte',c.id))}
 function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
   modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
-  fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='notizen';tlD=null;tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
+  fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='unterkunft';tlD=null;tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
 function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional. An der Google-Adresse erkennt der Planer, wer ihn gerade benutzt.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div>${fld('Google-Adresse (zum Erkennen, mehrere mit Komma)',inp('m'+i,p.mail||'','type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com"'))}<label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+(userMail()?'':`<div class="sect"><h3>Ich bin</h3>${fld('Damit dir beim Öffnen nur deine Termine und Erinnerungen angezeigt werden',`<select name="ich">${persOpts(me(),'Noch nicht gewählt')}</select>`)}</div>`)+dataSect(),
   fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),mail:g(fd,'m'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;const ich=g(fd,'ich');if(ich&&ich!==me())setMe(ich);put('familie',{id:'personen',list:out})})}
 function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
@@ -389,6 +390,201 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&hiOpen)hiClose()});
 // „Mein Tag“ später noch einmal öffnen (Knopf in der Übersicht)
 function hiOpenNow(){me()?hiShow():hiWho()}
 
+/* ---------- Unterkünfte: Ideen sammeln, abstimmen, Buchung festhalten ---------- */
+// Sammlung „unterkuenfte“, ein Dokument pro Unterkunft, verknüpft über „reise“ mit einer Reise (urlaub).
+// status: idee | gebucht | verworfen. stimmen {person: 1|-1|0}, kommentare {id: {wer,text,ts}} (als Objekte,
+// damit gleichzeitige Stimmen und Kommentare per Teil-Änderung zusammengeführt werden statt sich zu überschreiben).
+// buchung {ein,einZeit,aus,ausZeit,adresse,nr,preis,bezahlt,storno,rest,kontakt,link,notiz,dateien[{id,name,typ,groesse}]}
+const PLAT=[[/booking\.com/,'Booking.com'],[/fewo-direkt|vrbo|homeaway|abritel/,'Fewo-direkt'],[/airbnb\./,'Airbnb'],[/hometogo/,'HomeToGo'],[/holidu/,'Holidu'],[/traum-ferienwohnungen/,'Traum-Ferienwohnungen'],[/e-domizil/,'e-domizil'],[/novasol/,'Novasol'],[/interhome/,'Interhome'],[/belvilla/,'Belvilla'],[/expedia/,'Expedia'],[/hotels\.com/,'Hotels.com'],[/check24/,'Check24'],[/holidaycheck/,'HolidayCheck'],[/tui\./,'TUI'],[/google\./,'Google']];
+const urlIn=s=>{const m=String(s||'').match(/https?:\/\/[^\s<>"']+/i);return m?m[0].replace(/[).,;!?]+$/,''):''};
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(_){return''}};
+const platOf=u=>{const h=hostOf(u);if(!h)return'';const p=PLAT.find(([r])=>r.test(h));return p?p[1]:h};
+// Zeitraum steht bei Booking, Airbnb und Fewo-direkt oft im Link selbst.
+function linkInfo(u){const o={plattform:platOf(u)};let q;try{q=new URL(u).searchParams}catch(_){return o}
+  const pick=ks=>{for(const k of ks){const v=q.get(k);if(isDate(v))return v}return''};
+  o.anreise=pick(['checkin','check_in','checkIn','startDate','arrival','chkin','d1','start_date']);o.abreise=pick(['checkout','check_out','checkOut','endDate','departure','chkout','d2','end_date']);
+  if(!o.anreise&&q.get('checkin_year'))o.anreise=`${q.get('checkin_year')}-${pad(q.get('checkin_month'))}-${pad(q.get('checkin_monthday'))}`;
+  if(!o.abreise&&q.get('checkout_year'))o.abreise=`${q.get('checkout_year')}-${pad(q.get('checkout_month'))}-${pad(q.get('checkout_monthday'))}`;
+  if(!isDate(o.anreise))o.anreise='';if(!isDate(o.abreise))o.abreise='';return o}
+// Titel aus geteiltem Text: alles außer dem Link und typischen Floskeln der Apps.
+const titleIn=(t,u)=>String(t||'').replace(u||'@@','').replace(/https?:\/\/\S+/g,'').replace(/^[^:]{0,70}(gefunden|schau|sieh|check out|look at|anschauen|ansehen)[^:]*:\s*/i,'').replace(/\s+/g,' ').trim().slice(0,140);
+// Vorschau (Titel, Bild) über den freien Dienst microlink.io: Die Portale erlauben kein direktes Auslesen im Browser.
+// Es wird nur der Link der Unterkunft übertragen. Klappt es nicht, bleiben die Felder einfach zum Selbstausfüllen.
+async function linkPreview(u){if(!u)return null;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
+  try{const r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(u),{signal:ac.signal});const j=await r.json();if(j.status!=='success'||!j.data)return null;const d=j.data;
+    return{titel:String(d.title||'').slice(0,140),bild:d.image&&d.image.url||'',beschreibung:String(d.description||'').slice(0,300),url:d.url||u}}catch(_){return null}finally{clearTimeout(t)}}
+async function ukPreview(id){const x=get('unterkuenfte',id);if(!x||!x.url)return;const p=await linkPreview(x.url);if(!p)return;const cur=get('unterkuenfte',id);if(!cur)return;
+  const part={vorschau:today()};const generic=!cur.titel||cur.titel===cur.plattform;if(p.titel&&generic)part.titel=p.titel;if(p.bild&&!cur.bild)part.bild=p.bild;
+  if(p.url&&p.url!==cur.url){const li=linkInfo(p.url);if(!cur.anreise&&li.anreise){part.anreise=li.anreise;part.abreise=li.abreise}}
+  ukMerge(id,part)}
+
+const UKS=()=>S.unterkuenfte;
+const ukOf=rid=>UKS().filter(x=>x.reise===rid);
+const ukMerge=(id,part)=>{const o=get('unterkuenfte',id);if(!o)return;setLocal('unterkuenfte',id,deepMerge(o,part));render();if(store&&store.merge)store.merge('unterkuenfte',id,part).catch(fail);else put('unterkuenfte',get('unterkuenfte',id))};
+const nights=(a,b)=>isDate(a)&&isDate(b)&&b>a?dayDiff(a,b):0;
+const votes=x=>Object.entries(x.stimmen||{}).filter(([k,v])=>v&&pOf(k));
+const score=x=>votes(x).reduce((s,[,v])=>s+v,0);
+const koms=x=>Object.entries(x.kommentare||{}).filter(([,c])=>c&&c.text).map(([id,c])=>({...c,id})).sort((a,b)=>(a.ts||0)-(b.ts||0));
+const ukName=x=>x.titel||x.ort||x.plattform||'Unterkunft';
+const priceTxt=(x,n)=>{const p=Number(x.preis);if(!p)return'';if(x.preisArt==='nacht')return `${euro(p)} pro Nacht${n?' · '+euro(p*n)+' gesamt':''}`;return `${euro(p)} gesamt${n?' · '+euro(p/n)+' pro Nacht':''}`};
+const mapsUrl=a=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a);
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+let ukOpen=new Set(),ukMsg='';
+
+function ukIdea(x,u){const id=esc(x.id),n=nights(x.anreise,x.abreise),k=me(),my=(x.stimmen||{})[k]||0,vs=votes(x),ks=koms(x),open=ukOpen.has(x.id),url=safeUrl(x.url),img=safeUrl(x.bild);
+  const yes=vs.filter(([,v])=>v>0).map(([p])=>pName(p)),no=vs.filter(([,v])=>v<0).map(([p])=>pName(p));
+  const out=u&&isDate(u.von)&&isDate(x.anreise)&&(x.anreise<u.von||(x.abreise||x.anreise)>endOf(u));
+  return `<article class="uk${x.status==='verworfen'?' off':''}">
+  <a class="ukimg" ${url?`href="${esc(url)}" target="_blank" rel="noopener"`:''} aria-label="${esc(ukName(x))} öffnen">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(x.plattform||'Link')}</span></a>
+  <div class="ukb"><div class="ukt"><b>${esc(ukName(x))}</b>${x.plattform?`<span class="plat">${esc(x.plattform)}</span>`:''}</div>
+  <div class="mut">${[x.ort&&x.titel?esc(x.ort):'',isDate(x.anreise)?`${fmtK(x.anreise)} – ${isDate(x.abreise)?fmtK(x.abreise):'?'}${n?` · ${n} ${n===1?'Nacht':'Nächte'}`:''}`:'',priceTxt(x,n)].filter(Boolean).join(' · ')}</div>
+  ${out?'<div class="mut late">liegt nicht ganz im Reisezeitraum</div>':''}
+  ${x.notiz?`<div class="uknote">${esc(x.notiz)}</div>`:''}
+  ${x.status==='verworfen'?'':`<div class="votes"><button type="button" class="vote${my>0?' on':''}" data-act="ukVote" data-id="${id}" data-k="1" aria-pressed="${my>0}">Gefällt mir${yes.length?' · '+yes.length:''}</button><button type="button" class="vote no${my<0?' on':''}" data-act="ukVote" data-id="${id}" data-k="-1" aria-pressed="${my<0}">Eher nicht${no.length?' · '+no.length:''}</button>
+  <span class="mut">${[yes.length?'dafür: '+esc(yes.join(', ')):'',no.length?'dagegen: '+esc(no.join(', ')):''].filter(Boolean).join(' · ')}</span></div>`}
+  <div class="kom">${(open?ks:ks.slice(-1)).map(c=>`<div class="km"><b>${esc(pName(c.wer)||'?')}</b> ${esc(c.text)} <span class="mut">${c.ts?fmtK(ds(new Date(c.ts))):''}</span>${c.wer===k?` <button type="button" class="ib" data-act="ukKomDel" data-id="${id}" data-k="${esc(c.id)}" aria-label="Kommentar löschen">×</button>`:''}</div>`).join('')}
+  ${ks.length>1&&!open?`<button type="button" class="lnk" data-act="ukKomAll" data-id="${id}">alle ${ks.length} Kommentare</button>`:''}
+  <form class="add kadd" data-form="ukKom" data-id="${id}"><input id="kom-${id}" name="t" placeholder="Kommentar …" aria-label="Kommentar zu ${esc(ukName(x))}" autocomplete="off"><button class="btn g s">Senden</button></form></div>
+  <div class="ukacts">${url?`<a class="btn g s" href="${esc(url)}" target="_blank" rel="noopener">Ansehen</a>`:''}<button type="button" class="btn g s" data-act="ukEdit" data-id="${id}">Bearbeiten</button>${x.status==='verworfen'?`<button type="button" class="btn g s" data-act="ukBack" data-id="${id}">Wieder aufnehmen</button>`:`<button type="button" class="btn g s" data-act="ukOff" data-id="${id}">Verwerfen</button><span class="sp"></span><button type="button" class="btn s" data-act="ukBook" data-id="${id}">Gebucht</button>`}</div>
+  ${x.von?`<p class="mut by">gemerkt von ${esc(pName(x.von)||'?')}${x.ts?' am '+fmtK(ds(new Date(x.ts))):''}</p>`:''}</div></article>`}
+
+function ukBooked(x,u){const b=x.buchung||{},id=esc(x.id),n=nights(b.ein,b.aus),t=today(),fs=Array.isArray(b.dateien)?b.dateien:[];
+  const st=isDate(b.storno)?(b.storno>=t?`<span class="hl">kostenlos stornierbar bis ${fmtK(b.storno)}</span>`:`<span class="mut">Storno-Frist am ${fmtK(b.storno)} abgelaufen</span>`):'';
+  const pay={offen:'noch nicht bezahlt',anzahlung:'angezahlt',bezahlt:'bezahlt',vorort:'Zahlung vor Ort'}[b.bezahlt]||'';
+  const out=u&&isDate(b.ein)&&(!isDate(u.von)||b.ein<u.von||(b.aus||b.ein)>endOf(u));
+  const row=(l,v)=>v?`<div class="kv"><span>${l}</span><span>${v}</span></div>`:'';
+  return `<article class="uk booked"><div class="ukb">
+  <div class="ukt"><span class="st st-genehmigt">gebucht</span><b>${esc(ukName(x))}</b>${x.plattform?`<span class="plat">${esc(x.plattform)}</span>`:''}</div>
+  <div class="kvs">${row('Check-in',isDate(b.ein)?esc(fmt(b.ein))+(b.einZeit?' ab '+esc(b.einZeit):''):'')}${row('Check-out',isDate(b.aus)?esc(fmt(b.aus))+(b.ausZeit?' bis '+esc(b.ausZeit):'')+(n?` · ${n} ${n===1?'Nacht':'Nächte'}`:''):'')}
+  ${row('Adresse',b.adresse?`<a href="${mapsUrl(b.adresse)}" target="_blank" rel="noopener">${esc(b.adresse)}</a>`:'')}
+  ${row('Buchungsnr.',b.nr?`<span class="sel">${esc(b.nr)}</span> <button type="button" class="lnk" data-act="ukCopy" data-k="${esc(b.nr)}">kopieren</button>`:'')}
+  ${row('Preis',[Number(b.preis)?euro(b.preis):'',pay].filter(Boolean).join(' · '))}${row('Restzahlung',isDate(b.rest)&&b.bezahlt!=='bezahlt'?'fällig am '+fmtK(b.rest):'')}
+  ${row('Storno',st)}${row('Gastgeber',b.kontakt?esc(b.kontakt).replace(/(\+?\d[\d \/-]{6,}\d)/g,m=>`<a href="tel:${m.replace(/[^\d+]/g,'')}">${m}</a>`):'')}
+  ${row('Buchung',safeUrl(b.link)?`<a href="${esc(b.link)}" target="_blank" rel="noopener">in der ${esc(x.plattform||'Buchungs')}-App öffnen</a>`:safeUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Unterkunft ansehen</a>`:'')}
+  ${row('Bestätigung',fs.map(f=>`<span class="file"><button type="button" class="lnk" data-act="ukFile" data-id="${id}" data-k="${esc(f.id)}">${esc(f.name||'Anhang')}</button></span>`).join(' '))}</div>
+  ${b.notiz?`<div class="uknote">${esc(b.notiz)}</div>`:''}
+  ${out?`<p class="mut late">Die Reise ist ${u&&isDate(u.von)?`für ${fmtK(u.von)} – ${fmtK(endOf(u))} eingetragen`:'noch ohne Datum'}. <button type="button" class="lnk" data-act="ukTripDates" data-id="${id}">Reisedaten an die Buchung anpassen</button></p>`:''}
+  <div class="ukacts"><button type="button" class="btn g s" data-act="ukBook" data-id="${id}">Buchung bearbeiten</button>${koms(x).length?`<span class="mut">${koms(x).length} Kommentar${koms(x).length>1?'e':''} aus der Planung</span>`:''}</div></div></article>`}
+
+function ukTab(u){const L=ukOf(u.id),bk=L.filter(x=>x.status==='gebucht').sort((a,b)=>((a.buchung||{}).ein||'9').localeCompare((b.buchung||{}).ein||'9')),
+  id=L.filter(x=>x.status!=='gebucht'&&x.status!=='verworfen').sort((a,b)=>score(b)-score(a)||(b.ts||0)-(a.ts||0)),off=L.filter(x=>x.status==='verworfen');
+  return `${bk.length?`<h3>Gebucht</h3><div class="uks">${bk.map(x=>ukBooked(x,u)).join('')}</div>`:''}
+  <div class="bar" style="margin-top:${bk.length?18:0}px"><h3 class="sp" style="margin:0">${bk.length?'Weitere Ideen':'Ideen'}${id.length?' ('+id.length+')':''}</h3><button type="button" class="btn s" data-act="ukNew" data-id="${esc(u.id)}">+ Unterkunft merken</button></div>
+  ${ukMsg?`<p class="mut" role="status">${esc(ukMsg)}</p>`:''}
+  <div class="uks">${id.length?id.map(x=>ukIdea(x,u)).join(''):`<p class="empty">${bk.length?'Keine weiteren Ideen.':'Noch keine Unterkunft gemerkt. Füge einen Link von Booking, Fewo-direkt, Airbnb oder einer anderen Seite ein. Dann könnt ihr hier abstimmen und kommentieren.'}</p>`}</div>
+  ${off.length?`<details style="margin-top:10px"><summary>Verworfen (${off.length})</summary><div class="uks">${off.map(x=>ukIdea(x,u)).join('')}</div></details>`:''}
+  <details class="howto"><summary>Links direkt aus der Booking-, Airbnb- oder Fewo-App teilen</summary>
+  <p><b>Android:</b> Den Planer einmal über das Browser-Menü „Zum Startbildschirm hinzufügen“ installieren. Danach erscheint „Familie“ im Teilen-Menü jeder App.</p>
+  <p><b>iPhone:</b> Apple lässt Web-Apps nicht ins Teilen-Menü. Am schnellsten: In der App auf „Teilen“ und „Link kopieren“ tippen, dann hier „+ Unterkunft merken“. Der Link wird automatisch eingefügt. Wer es direkt im Teilen-Menü haben möchte, legt einmal einen Kurzbefehl an:</p>
+  <ol><li>App „Kurzbefehle“ öffnen, mit + einen neuen Kurzbefehl anlegen und „Familienplaner“ nennen.</li><li>Oben auf das i tippen und „Im Share-Sheet anzeigen“ einschalten.</li><li>Aktion „URL-Codierung“ hinzufügen (Eingabe: Kurzbefehleingabe, Modus: Codieren).</li><li>Aktion „Text“ hinzufügen: <code>${esc(location.origin+location.pathname)}?text=</code> und dahinter die Variable „URL-codierter Text“.</li><li>Aktion „URLs öffnen“ hinzufügen.</li></ol>
+  <p class="mut">Danach steht „Familienplaner“ im Teilen-Menü. Der Link öffnet sich in Safari, dort einmal mit Google anmelden.</p></details>`}
+
+/* Dialog: Unterkunft merken oder bearbeiten */
+function tripOpts(sel,allowNew){const t=today(),L=S.urlaub.slice().sort((a,b)=>(a.von||'9').localeCompare(b.von||'9'));const fut=L.filter(u=>!isDate(u.von)||endOf(u)>=t),past=L.filter(u=>isDate(u.von)&&endOf(u)<t);
+  const o=u=>`<option value="${esc(u.id)}" ${u.id===sel?'selected':''}>${esc(u.titel||u.ziel||'Reise')}${isDate(u.von)?' · '+fmtK(u.von):''}</option>`;
+  return fut.map(o).join('')+(past.some(u=>u.id===sel)?past.filter(u=>u.id===sel).map(o).join(''):'')+(allowNew?`<option value="_neu" ${!sel?'selected':''}>Neue Reise anlegen …</option>`:'')}
+// Passende Reise zu einem Zeitraum: überlappend, sonst die nächste anstehende.
+function guessTrip(a,b){const t=today(),L=S.urlaub.filter(u=>isDate(u.von));if(isDate(a)){const m=L.find(u=>a<=endOf(u)&&(isDate(b)?b:a)>=u.von);if(m)return m.id}
+  if(trip&&get('urlaub',trip))return trip;const n=L.filter(u=>endOf(u)>=t).sort((x,y)=>x.von.localeCompare(y.von))[0];return n?n.id:''}
+function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre||{})};const rid=x.reise||guessTrip(x.anreise,x.abreise);
+  const canPaste=n&&!x.url&&navigator.clipboard&&navigator.clipboard.readText;
+  modal(n?'Unterkunft merken':'Unterkunft bearbeiten',
+  fld('Link (Booking, Fewo-direkt, Airbnb …)',`<div class="paste">${inp('url',x.url,'type="url" inputmode="url" autocomplete="off" placeholder="https://…"')}${canPaste?'<button type="button" class="btn g s" data-x="paste">Einfügen</button>':''}</div>`)+
+  fld('Name',inp('titel',x.titel,'placeholder="wird aus dem Link geholt, wenn möglich"'))+
+  `<div class="two">${fld('Ort',inp('ort',x.ort,'placeholder="z. B. Zinnowitz"'))}${fld('Reise',`<select name="reise">${tripOpts(rid,true)}</select>`)}</div>`+
+  `<div class="fld nr" ${rid?'hidden':''}><span>Name der neuen Reise</span>${inp('neuReise','','placeholder="z. B. Sommerurlaub Ostsee"')}</div>`+
+  `<div class="two">${fld('Anreise',inp('anreise',x.anreise,'type="date"'))}${fld('Abreise',inp('abreise',x.abreise,'type="date"'))}</div>`+
+  `<div class="two">${fld('Preis €',inp('preis',x.preis,'type="number" step="any" min="0" inputmode="decimal"'))}${fld('Preis gilt',`<select name="preisArt"><option value="gesamt" ${x.preisArt!=='nacht'?'selected':''}>für den ganzen Aufenthalt</option><option value="nacht" ${x.preisArt==='nacht'?'selected':''}>pro Nacht</option></select>`)}</div>`+
+  fld('Notiz',`<textarea name="notiz" style="min-height:60px" placeholder="z. B. Hund erlaubt, Strand 300 m, Sauna">${esc(x.notiz)}</textarea>`)+
+  `<input type="hidden" name="plattform" value="${esc(x.plattform)}"><p class="mut" id="ukhint">${n?'Name, Bild und Zeitraum werden aus dem Link geholt, soweit die Seite es zulässt. Alles lässt sich auch selbst eintragen.':''}</p>`,
+  fd=>{let r=g(fd,'reise');const url=urlIn(g(fd,'url'))||g(fd,'url'),li=url?linkInfo(url):{};
+    const o={...x,url,titel:g(fd,'titel'),ort:g(fd,'ort'),anreise:g(fd,'anreise'),abreise:g(fd,'abreise'),preis:g(fd,'preis')===''?'':Number(g(fd,'preis').replace(',','.'))||'',preisArt:g(fd,'preisArt')||'gesamt',notiz:g(fd,'notiz'),plattform:li.plattform||x.plattform||''};
+    if(!o.url&&!o.titel&&!o.ort)return false;if(o.abreise&&o.anreise&&o.abreise<o.anreise)o.abreise='';
+    if(r==='_neu'||!r){const nm=g(fd,'neuReise')||o.ort||'Neue Reise',a=isDate(o.anreise)?o.anreise:ds(addD(new Date(),30)),b=isDate(o.abreise)?o.abreise:ds(addD(pd(a),7));
+      r=uid();put('urlaub',{id:r,titel:nm,ziel:o.ort||'',von:a,bis:b,teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()})}
+    o.reise=r;if(n){o.von=me();o.ts=Date.now();o.stimmen=o.von?{[o.von]:1}:{};o.kommentare={}}
+    const nid=put('unterkuenfte',o);Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id)});
+    trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
+    if(tab!=='urlaub')go('urlaub');else render()},
+  n?null:()=>ukRemove(x.id),'Unterkunft löschen');
+  if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();ukFillFromText(t,'')}catch(_){$('#ukhint').textContent='Einfügen nicht erlaubt. Bitte den Link ins Feld drücken und „Einfügen“ wählen.'}})},0)}
+// Füllt den Dialog aus einem geteilten oder eingefügten Text.
+function ukFillFromText(text,title){const f=$('#mf'),u=urlIn(text)||urlIn(title);if(!f)return;const set=(n,v)=>{const i=f.elements[n];if(i&&v&&!i.value)i.value=v};
+  if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt)}
+function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const u=urlIn(f.elements.url.value);if(!u)return;if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
+  f.elements.plattform.value=li.plattform||'';['anreise','abreise'].forEach(k=>{if(li[k]&&!f.elements[k].value)f.elements[k].value=li[k]});
+  if(li.anreise&&f.elements.reise){const r=guessTrip(li.anreise,li.abreise);if(r){f.elements.reise.value=r;ukTripSel()}}
+  $('#ukhint').textContent=li.plattform?`Erkannt: ${li.plattform}${li.anreise?`, ${fmtK(li.anreise)} – ${li.abreise?fmtK(li.abreise):'?'}`:''}. Name und Bild werden nach dem Speichern geholt.`:''}
+function ukTripSel(){const f=$('#mf'),nr=f&&f.querySelector('.nr');if(nr)nr.hidden=f.elements.reise.value!=='_neu'}
+$('#mb').addEventListener('input',e=>{if(e.target.name==='url')ukLinkChanged()});
+$('#mb').addEventListener('change',e=>{if(e.target.name==='reise')ukTripSel()});
+
+/* Dialog: Buchung festhalten */
+function ukBookForm(x){const b={ein:x.anreise||'',aus:x.abreise||'',preis:x.preis&&x.preisArt==='nacht'&&nights(x.anreise,x.abreise)?Number(x.preis)*nights(x.anreise,x.abreise):x.preis||'',bezahlt:'offen',...(x.buchung||{})},fs=Array.isArray(b.dateien)?b.dateien:[];
+  modal(x.status==='gebucht'?'Buchung bearbeiten':`Gebucht: ${ukName(x)}`,
+  `<div class="two">${fld('Check-in',inp('ein',b.ein,'type="date" required'))}${fld('ab Uhrzeit',inp('einZeit',b.einZeit,'type="time"'))}</div><div class="two">${fld('Check-out',inp('aus',b.aus,'type="date" required'))}${fld('bis Uhrzeit',inp('ausZeit',b.ausZeit,'type="time"'))}</div>`+
+  fld('Adresse',`<textarea name="adresse" style="min-height:56px">${esc(b.adresse)}</textarea>`)+
+  `<div class="two">${fld('Buchungsnummer',inp('nr',b.nr,'autocomplete="off"'))}${fld('Preis gesamt €',inp('preis',b.preis,'type="number" step="any" min="0" inputmode="decimal"'))}</div>`+
+  `<div class="two">${fld('Bezahlt?',`<select name="bezahlt">${[['offen','noch nicht'],['anzahlung','angezahlt'],['bezahlt','vollständig bezahlt'],['vorort','Zahlung vor Ort']].map(([k,l])=>`<option value="${k}" ${b.bezahlt===k?'selected':''}>${l}</option>`).join('')}</select>`)}${fld('Restzahlung fällig am',inp('rest',b.rest,'type="date"'))}</div>`+
+  fld('Kostenlos stornierbar bis',inp('storno',b.storno,'type="date"'))+
+  fld('Gastgeber / Kontakt',inp('kontakt',b.kontakt,'placeholder="Name, Telefon"'))+
+  fld('Link zur Buchung (aus der Bestätigungsmail)',inp('link',b.link,'type="url" inputmode="url" placeholder="https://…"'))+
+  fld('Notiz',`<textarea name="notiz" style="min-height:56px" placeholder="z. B. Schlüsselbox-Code, Parkplatz, Endreinigung">${esc(b.notiz)}</textarea>`)+
+  `<div class="fld"><span>Buchungsbestätigung (PDF oder Foto)</span>${fs.length?`<div class="files">${fs.map(f=>`<label class="cb"><input type="checkbox" name="keep" value="${esc(f.id)}" checked> ${esc(f.name)} <span class="mut">${f.groesse?Math.round(f.groesse/1024)+' KB':''}</span></label>`).join('')}</div>`:''}<input type="file" name="dateien" multiple accept="application/pdf,image/*"><span class="mut">PDF bis ca. 700 KB, Fotos werden automatisch verkleinert. Der Haken entfernt einen Anhang.</span></div>`+
+  `<p class="mut">Der Aufenthalt erscheint mit Check-in und Check-out im Kalender. ${'Für die Storno-Frist und die Restzahlung legt der Planer Erinnerungen an.'}</p>`,
+  fd=>{const nb={...b,ein:g(fd,'ein'),einZeit:g(fd,'einZeit'),aus:g(fd,'aus'),ausZeit:g(fd,'ausZeit'),adresse:g(fd,'adresse'),nr:g(fd,'nr'),preis:g(fd,'preis')===''?'':Number(g(fd,'preis').replace(',','.'))||'',bezahlt:g(fd,'bezahlt'),rest:g(fd,'rest'),storno:g(fd,'storno'),kontakt:g(fd,'kontakt'),link:g(fd,'link'),notiz:g(fd,'notiz')};
+    if(!isDate(nb.ein))return false;if(!isDate(nb.aus)||nb.aus<nb.ein)nb.aus=nb.ein;
+    const keep=new Set(fd.getAll('keep'));fs.filter(f=>!keep.has(f.id)).forEach(f=>store&&store.delFile&&store.delFile(f.id).catch(()=>{}));nb.dateien=fs.filter(f=>keep.has(f.id));
+    const files=fd.getAll('dateien').filter(f=>f&&f.size);
+    const o={...x,status:'gebucht',buchung:nb,gebuchtAm:x.gebuchtAm||today()};put('unterkuenfte',o);ukSideEffects(o);trip=o.reise;tTab='unterkunft';render();
+    if(files.length)ukUpload(o.id,files)},
+  x.status==='gebucht'?()=>{const o={...x,status:'idee'};put('unterkuenfte',o);ukSideEffects(o)}:null,'Doch nicht gebucht')}
+
+// Nach dem Buchen: Erinnerungen für Storno-Frist und Restzahlung, Budgetposten, Aufgabe „Unterkunft buchen“ abhaken.
+function ukSideEffects(x){const b=x.buchung||{},on=x.status==='gebucht',u=get('urlaub',x.reise),nm=ukName(x),rt=u?` (${u.titel||u.ziel||'Reise'})`:'';
+  const rem=(rid,date,text)=>{const old=get('erinnerungen',rid);if(on&&isDate(date)){const f=dayDiff(today(),date)>3?ds(addD(pd(date),-3)):date;if(!old||old.text!==text||old.faellig!==f)put('erinnerungen',{id:rid,text,faellig:f,wer:'',erledigt:old?old.erledigt&&old.faellig===f:false,unterkunft:x.id})}else if(old)del('erinnerungen',rid)};
+  rem('uk-storno-'+x.id,b.storno,`Storno-Frist: ${nm}${rt} ist nur bis ${isDate(b.storno)?fmtK(b.storno):''} kostenlos stornierbar`);
+  rem('uk-rest-'+x.id,b.bezahlt==='bezahlt'||b.bezahlt==='vorort'?'':b.rest,`Restzahlung für ${nm}${rt} fällig am ${isDate(b.rest)?fmtK(b.rest):''}`);
+  if(!u)return;tripMut(u.id,o=>{const P=posten(o),i=P.findIndex(p=>p.unterkunft===x.id),pr=Number(b.preis)||0;
+    if(on&&pr){const it={text:'Unterkunft: '+nm,geplant:pr,ist:b.bezahlt==='bezahlt'?pr:(i>=0?P[i].ist:''),unterkunft:x.id};if(i>=0)P[i]=it;else{const e=P.findIndex(p=>p.text==='Unterkunft'&&!p.geplant&&!p.ist&&!p.unterkunft);if(e>=0)P[e]=it;else P.push(it)}}
+    else if(i>=0)P.splice(i,1);
+    if(on)(o.aufgaben||[]).forEach(a=>{if(/^unterkunft buchen$/i.test(a.text||''))a.erledigt=true})})}
+function ukRemove(id){const x=get('unterkuenfte',id);if(!x)return;((x.buchung||{}).dateien||[]).forEach(f=>store&&store.delFile&&store.delFile(f.id).catch(()=>{}));ukSideEffects({...x,status:'weg'});del('unterkuenfte',id)}
+
+/* Anhänge: als Daten in Firestore (ohne kostenpflichtigen Firebase-Speicher). Ein Dokument darf höchstens 1 MB groß sein. */
+const MAXF=950000;
+const readURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+async function shrink(f){const url=await readURL(f);if(!/^image\//.test(f.type)||f.type==='image/gif')return url;
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  for(const [m,q] of [[1800,.82],[1400,.75],[1100,.7]]){const s=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<MAXF)return d}
+  return url}
+async function ukUpload(id,files){const done=[],bad=[];ukMsg='Anhang wird gespeichert …';render();
+  for(const f of files){try{const data=await shrink(f);if(data.length>MAXF){bad.push(f.name);continue}const fid=uid(),typ=data.slice(5,data.indexOf(';'))||f.type,name=/^image\//.test(typ)&&!/\.(jpe?g)$/i.test(f.name)?f.name.replace(/\.[^.]+$/,'')+'.jpg':f.name;
+    await store.putFile(fid,{name,typ,data,unterkunft:id,ts:Date.now()});done.push({id:fid,name,typ,groesse:Math.round(data.length*.75)})}catch(e){console.error(e);bad.push(f.name)}}
+  const x=get('unterkuenfte',id);if(x&&done.length){const b=x.buchung||{};put('unterkuenfte',{...x,buchung:{...b,dateien:(Array.isArray(b.dateien)?b.dateien:[]).concat(done)}})}
+  ukMsg=bad.length?`Nicht gespeichert (zu groß oder unlesbar): ${bad.join(', ')}. Tipp: Ein Screenshot der Bestätigung ist meist klein genug.`:done.length?`${done.length} Anhang${done.length>1?'e':''} gespeichert.`:'';render();if(ukMsg&&!bad.length)setTimeout(()=>{ukMsg='';render()},3500)}
+async function ukFile(fid,name){hiPaint(`<h2 id="hit">${esc(name||'Anhang')}</h2><p class="mut">Wird geladen …</p>`,'datei');
+  let d=null;try{d=await store.getFile(fid)}catch(e){console.error(e)}
+  if(!d||!d.data){hiPaint(`<h2 id="hit">${esc(name||'Anhang')}</h2><p>Der Anhang konnte nicht geladen werden. Bitte Verbindung prüfen.</p><div class="acts"><span class="sp"></span><button type="button" class="btn" data-hi="ok">Schließen</button></div>`,'datei');return}
+  const bin=atob(d.data.split(',')[1]||''),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([arr],{type:d.typ||'application/octet-stream'}));
+  hiPaint(`<h2 id="hit">${esc(d.name||name||'Anhang')}</h2>${/^image\//.test(d.typ)?`<img class="fprev" src="${url}" alt="">`:/pdf/.test(d.typ)&&innerWidth>=900?`<iframe class="fprev" src="${url}" title="${esc(d.name)}"></iframe>`:''}
+    <div class="acts"><a class="btn g" href="${url}" target="_blank" rel="noopener" download="${esc(d.name||'anhang')}">Öffnen / Sichern</a><span class="sp"></span><button type="button" class="btn" data-hi="ok">Schließen</button></div>`,'datei')}
+
+/* Kalender: Check-in, Check-out und „ihr wohnt hier“ */
+const ukDay=(d,all)=>{const out=[];UKS().forEach(x=>{const b=x.buchung||{};if(x.status!=='gebucht'||!isDate(b.ein))return;const u=get('urlaub',x.reise);if(!all&&u&&!fOK(u.teilnehmer))return;const a=isDate(b.aus)?b.aus:b.ein;
+  if(d===b.ein)out.push([x,'ein']);else if(d===a)out.push([x,'aus']);else if(d>b.ein&&d<a)out.push([x,'da'])});return out};
+const ukCol=x=>{const u=get('urlaub',x.reise);return u?tripCol(u):TRIPCOL[0]};
+const ukHtml=([x,k])=>{const b=x.buchung||{};return `<button type="button" class="item ev" data-act="ukGo" data-id="${esc(x.id)}" style="--c:${ukCol(x)}"><span class="time">${k==='ein'?'Check-in':k==='aus'?'Check-out':'Unterkunft'}</span><span class="b"><span class="t">${esc(ukName(x))}</span><span class="mut">${[k==='ein'&&b.einZeit?'ab '+esc(b.einZeit):'',k==='aus'&&b.ausZeit?'bis '+esc(b.ausZeit):'',b.adresse?esc(b.adresse.split('\n')[0]):'',b.nr&&k==='ein'?'Nr. '+esc(b.nr):''].filter(Boolean).join(' · ')}</span></span></button>`};
+const ukLabs=d=>ukDay(d).filter(([,k])=>k!=='da').map(([x,k])=>`<span class="lab" style="--c:${ukCol(x)}">${k==='ein'?'Check-in':'Check-out'} ${esc(ukName(x))}</span>`);
+
+/* Geteilter Link: ?url=…&text=…&title=… (Teilen-Menü auf Android, Kurzbefehl auf dem iPhone) */
+let shared=null;
+{const q=new URLSearchParams(location.search);const u=q.get('url')||'',t=q.get('text')||'',ti=q.get('title')||'';if(urlIn(u)||urlIn(t)||urlIn(ti))shared={url:urlIn(u)||urlIn(t)||urlIn(ti),text:t,title:ti};
+  if(q.has('url')||q.has('text')||q.has('title')){q.delete('url');q.delete('text');q.delete('title');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}
+let shT;function sharedCheck(){if(!shared)return;clearTimeout(shT);shT=setTimeout(()=>{if(!shared||cur||state!=='ok'||!loaded.has('urlaub')||!loaded.has('unterkuenfte')||(store&&store.mode==='firebase'&&!store.user))return;
+  const s=shared;shared=null;hiClose();const dup=UKS().find(x=>x.url===s.url);if(dup){trip=dup.reise;tTab='unterkunft';go('urlaub');ukMsg='Diesen Link habt ihr schon gemerkt.';render();return}
+  const li=linkInfo(s.url);ukForm(null,{url:s.url,plattform:li.plattform,anreise:li.anreise,abreise:li.abreise,titel:titleIn(s.text,s.url)||titleIn(s.title,s.url)})},400)}
+
 /* ---------- Ereignisse ---------- */
 const M=$('#main');
 const tripMut=(id,fn)=>{const u=get('urlaub',id);if(!u)return;const o=JSON.parse(JSON.stringify(u));fn(o);setLocal('urlaub',id,o);put('urlaub',o);render()};
@@ -435,10 +631,23 @@ M.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)retu
   else if(a==='tripChk'||a==='tripDel')tripMut(id,o=>{const i=+b.dataset.i,arr=k==='budget'?posten(o):(o[k]=Array.isArray(o[k])?o[k]:[]);if(a==='tripDel')arr.splice(i,1);else if(arr[i])arr[i].erledigt=!arr[i].erledigt});
   else if(a==='tripTpl')tripMut(id,o=>{if(k==='budget'){const B=posten(o),h=new Set(B.map(x=>x.text));STD_BUD.forEach(t=>{if(!h.has(t))B.push({text:t,geplant:'',ist:''})})}else{const L=o[k]=Array.isArray(o[k])?o[k]:[],h=new Set(L.map(x=>x.text));(k==='packliste'?STD_PACK:STD_AUFG).forEach(t=>{if(!h.has(t))L.push(k==='packliste'?{text:t,person:'',erledigt:false}:{text:t,faellig:'',person:'',erledigt:false})})}});
   else if(a==='ics'){const u=get('urlaub',id);if(u&&isDate(u.von))copy(ics(u),'Kopiert. In eine .ics-Datei einfügen und in Google- oder Apple-Kalender importieren.')}
-  else if(a==='tripDelete'){if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Wirklich löschen?';return}trip=null;del('urlaub',id);render()}
+  else if(a==='tripDelete'){if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Wirklich löschen?';return}trip=null;ukOf(id).forEach(x=>ukRemove(x.id));del('urlaub',id);render()}
+  else if(a==='ukNew')ukForm(null,{reise:id});
+  else if(a==='ukEdit')ukForm(get('unterkuenfte',id));
+  else if(a==='ukBook'){const x=get('unterkuenfte',id);x&&ukBookForm(x)}
+  else if(a==='ukOff')ukMerge(id,{status:'verworfen'});
+  else if(a==='ukBack')ukMerge(id,{status:'idee'});
+  else if(a==='ukVote'){const m=me();if(!m){hiWho();return}const x=get('unterkuenfte',id),v=+k;if(x)ukMerge(id,{stimmen:{[m]:((x.stimmen||{})[m]||0)===v?0:v}})}
+  else if(a==='ukKomAll'){ukOpen.add(id);render()}
+  else if(a==='ukKomDel')ukMerge(id,{kommentare:{[k]:null}});
+  else if(a==='ukCopy')copy(k,'Buchungsnummer kopiert.');
+  else if(a==='ukFile'){const x=get('unterkuenfte',id),f=((x&&x.buchung||{}).dateien||[]).find(f=>f.id===k);ukFile(k,f&&f.name)}
+  else if(a==='ukTripDates'){const x=get('unterkuenfte',id),b=x&&x.buchung||{};if(x&&isDate(b.ein)){const u=get('urlaub',x.reise);if(u)tripMut(u.id,o=>{if(!isDate(o.von)||b.ein<o.von)o.von=b.ein;const e=isDate(b.aus)?b.aus:b.ein;if(!isDate(o.bis)||e>o.bis)o.bis=e})}}
+  else if(a==='ukGo'){const x=get('unterkuenfte',id);if(x){trip=x.reise;tTab='unterkunft';const u=get('urlaub',x.reise);if(u&&isDate(u.von))tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null;go('urlaub')}}
 });
 M.addEventListener('submit',e=>{const f=e.target;e.preventDefault();const fd=new FormData(f),t=String(fd.get('t')||'').trim();if(!t)return;const ti=f.querySelector('input[name=t]');ti.value='';ti.focus();
   if(f.dataset.form==='shop')put('einkauf',{text:t,erledigt:false,ts:Date.now()});
+  else if(f.dataset.form==='ukKom'){const m=me();if(!m){ti.value=t;hiWho();return}ukOpen.add(f.dataset.id);ukMerge(f.dataset.id,{kommentare:{[uid()]:{wer:m,text:t,ts:Date.now()}}});setTimeout(()=>{const i=document.getElementById('kom-'+f.dataset.id);i&&i.focus()},0)}
   else if(f.dataset.form==='budget'){const gv=String(fd.get('g')||'').replace(',','.').trim();tripMut(f.dataset.id,o=>{posten(o).push({text:t,geplant:gv===''?'':Number(gv)||0,ist:''})})}
   else if(f.dataset.form==='trip'){const k=f.dataset.k;tripMut(f.dataset.id,o=>{o[k]=(Array.isArray(o[k])?o[k]:[]).concat(k==='aufgaben'?{text:t,faellig:String(fd.get('f')||''),person:String(fd.get('p')||''),erledigt:false}:{text:t,person:String(fd.get('p')||''),erledigt:false})})}});
 M.addEventListener('change',e=>{const i=e.target;if(i.dataset.m)saveWeek();
@@ -461,14 +670,14 @@ const MEHR=[['urlaub','Urlaub'],['merkzettel','Erinnerungen & Notizen'],['kontak
 function bnav(){const more=MEHR.some(([k])=>k===tab);
   $('#bnav').innerHTML=BNAV.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}" ${k===tab?'aria-current="page"':''}><span>${l}</span></a>`).join('')+`<button type="button" data-pop="mehr" class="${more?'on':''}" aria-expanded="false"><span>${more?esc((MEHR.find(([k])=>k===tab)||[])[1]||'Mehr').split(' ')[0]:'Mehr'}</span></button>`}
 function popOpen(kind){const p=$('#pop');
-  p.innerHTML=kind==='neu'?`<b>Neu anlegen</b><button data-new="ev">Termin</button><button data-new="shop">Artikel auf den Einkaufszettel</button><button data-new="rem">Erinnerung</button><button data-new="note">Notiz</button>`
+  p.innerHTML=kind==='neu'?`<b>Neu anlegen</b><button data-new="ev">Termin</button><button data-new="shop">Artikel auf den Einkaufszettel</button><button data-new="rem">Erinnerung</button><button data-new="note">Notiz</button><button data-new="uk">Unterkunft merken</button>`
     :`<b>Mehr</b>${MEHR.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}<button data-new="fam">Familie & Sicherung</button>`;
   p.className='pop '+kind;p.hidden=false;$('#fab').setAttribute('aria-expanded',kind==='neu');const f=p.querySelector('a,button');f&&f.focus()}
 function popClose(){const p=$('#pop');if(p.hidden)return;p.hidden=true;$('#fab').setAttribute('aria-expanded','false')}
 $('#fab').addEventListener('click',e=>{e.stopPropagation();const p=$('#pop');if(!p.hidden&&p.classList.contains('neu'))popClose();else popOpen('neu')});
 $('#bnav').addEventListener('click',e=>{const b=e.target.closest('[data-pop]');if(!b)return;e.stopPropagation();const p=$('#pop');if(!p.hidden&&p.classList.contains('mehr'))popClose();else popOpen('mehr')});
 $('#pop').addEventListener('click',e=>{const b=e.target.closest('[data-new],a');if(!b)return;popClose();const n=b.dataset.new;
-  if(n==='ev')evForm(null,tab==='kalender'?sel:today());else if(n==='rem')remForm();else if(n==='note')noteForm();else if(n==='fam')famForm();
+  if(n==='ev')evForm(null,tab==='kalender'?sel:today());else if(n==='rem')remForm();else if(n==='note')noteForm();else if(n==='fam')famForm();else if(n==='uk')ukForm(null);
   else if(n==='shop'){go('einkauf');setTimeout(()=>{const i=$('#neu-einkauf');i&&i.focus()},60)}});
 document.addEventListener('click',e=>{if(!e.target.closest('#pop'))popClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
@@ -477,10 +686,10 @@ addEventListener('hashchange',popClose);
 /* ---------- Start ---------- */
 route();
 // Ohne Anmeldung meldet store.js erst leere Listen und dann 'login', das leert loaded wieder.
-createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();hiCheck()},(st,e)=>{
+createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();sharedCheck();hiCheck()},(st,e)=>{
   state=st;if(st==='login'||st==='denied'){loaded.clear();hiDone=false;hiClose()}
   if(st==='ok')status(store?store.label:'Gespeichert');
   else if(st==='login')status('Bitte anmelden');
   else if(st==='denied')status('Kein Zugriff für dieses Konto');
   else status('Verbindung gestört – Änderungen evtl. nicht gespeichert');
-  render();hiCheck()}).then(s=>{store=s;if(state==='ok'||state==='lade')status(s.label);render();hiCheck()});
+  render();sharedCheck();hiCheck()}).then(s=>{store=s;if(state==='ok'||state==='lade')status(s.label);render();sharedCheck();hiCheck()});

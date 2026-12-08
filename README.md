@@ -57,6 +57,15 @@ Der kostenlose Firebase-Tarif („Spark“) reicht für eine Familie bei Weitem:
 
 Neue E-Mail-Adresse in den Firestore-Regeln (Firebase-Konsole > Firestore > Regeln) ergänzen und veröffentlichen. Zur Dokumentation am besten auch in `firestore.rules` im Repository nachtragen.
 
+## Unterkünfte suchen und Buchungen festhalten
+
+Jede Reise hat den Reiter **Unterkünfte**. Dort sammelt ihr Links von Booking.com, Fewo-direkt, Airbnb oder anderen Seiten, stimmt mit „Gefällt mir“ / „Eher nicht“ ab und kommentiert. Mit **Gebucht** wird daraus eine Buchung mit Check-in, Check-out, Adresse, Buchungsnummer, Preis, Storno-Frist und Bestätigung.
+
+- Plattform und Zeitraum werden aus dem Link gelesen. Name und Bild holt der Planer über den freien Dienst microlink.io (bis 50 Abrufe am Tag, es wird nur der Link der Unterkunft übertragen). Klappt das nicht, trägt man den Namen selbst ein.
+- Teilen aus der App: Auf Android erscheint der installierte Planer im Teilen-Menü (`share_target` im Manifest). Auf dem iPhone geht das nur über einen Kurzbefehl, der `…/familienplaner/?text=<Link>` öffnet; die Anleitung steht im Reiter Unterkünfte.
+- Anhänge (PDF, Fotos) liegen in Firestore in der Sammlung `dateien`, weil Firebase Storage den kostenpflichtigen Blaze-Tarif braucht. Ein Anhang darf daher höchstens ca. 700 KB groß sein; Fotos werden automatisch verkleinert. Anhänge sind nicht Teil der Sicherungsdatei.
+- Storno-Frist und Restzahlung werden als Erinnerung angelegt (3 Tage vorher fällig), der Preis landet im Budget der Reise, die Aufgabe „Unterkunft buchen“ wird abgehakt. Check-in und Check-out stehen im Kalender.
+
 ## Daten sichern
 
 Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder spielst eine Sicherung wieder ein. Das funktioniert lokal und mit Firebase, zum Beispiel um vom lokalen Ausprobieren auf Firebase umzuziehen.
