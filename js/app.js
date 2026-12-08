@@ -512,16 +512,23 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
     trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
     if(tab!=='urlaub')go('urlaub');else render()},
   n?null:()=>ukRemove(x.id),'Unterkunft löschen');
-  if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();ukFillFromText(t,'')}catch(_){$('#ukhint').textContent='Einfügen nicht erlaubt. Bitte den Link ins Feld drücken und „Einfügen“ wählen.'}})},0)}
+  // Einfügen-Knopf: Nur das Lesen der Zwischenablage steht im try, damit ein Fehler beim Verarbeiten nicht als „nicht erlaubt“ erscheint.
+  if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(_){}
+    if(urlIn(t))ukFillFromText(t,'');else{const h=$('#ukhint');if(h)h.textContent='Die Zwischenablage enthält keinen Link. Tippe ins Feld und wähle „Einfügen“.';const i=$('#mf [name=url]');i&&i.focus()}})},0)}
 // Füllt den Dialog aus einem geteilten oder eingefügten Text.
 function ukFillFromText(text,title){const f=$('#mf'),u=urlIn(text)||urlIn(title);if(!f)return;const set=(n,v)=>{const i=f.elements[n];if(i&&v&&!i.value)i.value=v};
   if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt);if(INVITE.test(text+' '+title)&&f.elements.schon){f.elements.schon.checked=true;set('notiz',String(text).replace(u,'').trim())}}
-function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const u=urlIn(f.elements.url.value);if(!u)return;if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
+function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const raw=f.elements.url.value,u=urlIn(raw);if(!u)return;
+  // Ganzer geteilter Text (z. B. Einladung mit Link) ins Feld eingefügt: Text auswerten, Link übernehmen.
+  if(raw.trim()!==u&&/\s/.test(raw.trim())){f.elements.url.value=u;ukFillFromText(raw,'');return}if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
   f.elements.plattform.value=li.plattform||'';['anreise','abreise'].forEach(k=>{if(li[k]&&!f.elements[k].value)f.elements[k].value=li[k]});
   if(li.anreise&&f.elements.reise){const r=guessTrip(li.anreise,li.abreise);if(r){f.elements.reise.value=r;ukTripSel()}}
   $('#ukhint').textContent=li.plattform?`Erkannt: ${li.plattform}${li.anreise?`, ${fmtK(li.anreise)} – ${li.abreise?fmtK(li.abreise):'?'}`:''}. Name und Bild werden nach dem Speichern geholt.`:''}
 function ukTripSel(){const f=$('#mf'),nr=f&&f.querySelector('.nr');if(nr)nr.hidden=f.elements.reise.value!=='_neu'}
 $('#mb').addEventListener('input',e=>{if(e.target.name==='url')ukLinkChanged()});
+// iOS meldet Einfügen nicht immer als input: zusätzlich nach paste und beim Verlassen des Feldes auswerten.
+$('#mb').addEventListener('paste',e=>{if(e.target.name==='url')setTimeout(ukLinkChanged,0)});
+$('#mb').addEventListener('focusout',e=>{if(e.target.name==='url')ukLinkChanged()});
 $('#mb').addEventListener('change',e=>{if(e.target.name==='reise')ukTripSel()});
 
 /* Dialog: Buchung festhalten */
