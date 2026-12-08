@@ -364,3 +364,16 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .fprev{display:block;width:100%;max-height:60vh;object-fit:contain;border:1px solid var(--line);border-radius:6px;margin:6px 0 10px}
 iframe.fprev{height:60vh}
 @media(max-width:600px){.uk{grid-template-columns:84px minmax(0,1fr);gap:12px}.kv{grid-template-columns:92px minmax(0,1fr)}.uk.booked{padding:14px}}
+
+/* Plus-Knopf auch auf breiten Bildschirmen (Surface, Laptop): unten rechts, ohne Handy-Leiste darunter */
+@media(min-width:900px){
+  .fab{display:flex;align-items:center;justify-content:center;position:fixed;right:28px;bottom:28px;z-index:21;width:56px;height:56px;border-radius:50%;border:0;background:var(--orange);color:#000;font-family:inherit;font-weight:300;font-size:34px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.18)}
+  .fab:hover{background:#ff6f1f}
+  .fab[aria-expanded=true]{background:var(--black);color:#fff;transform:rotate(45deg)}
+  .pop.neu:not([hidden]){display:grid;position:fixed;z-index:22;right:28px;bottom:96px;min-width:250px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 40px rgb(0 0 0/.16);padding:8px}
+  .pop.neu b{font-size:12.5px;color:var(--mut);font-weight:600;padding:6px 10px 4px}
+  .pop.neu button{display:block;text-align:left;font:inherit;font-size:15px;color:var(--ink);background:none;border:0;border-radius:6px;padding:10px;cursor:pointer}
+  .pop.neu button:hover{background:var(--orangeSoft)}
+  main{padding-bottom:96px}
+}
+@media print{.fab,.pop{display:none!important}}
