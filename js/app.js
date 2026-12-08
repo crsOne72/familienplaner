@@ -415,8 +415,20 @@ const titleIn=(t,u)=>INVITE.test(t||'')?'':String(t||'').replace(u||'@@','').rep
 async function linkPreview(u){if(!u)return null;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
   try{const r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(u),{signal:ac.signal});const j=await r.json();if(j.status!=='success'||!j.data)return null;const d=j.data;
     return{titel:String(d.title||'').slice(0,140),bild:d.image&&d.image.url||'',beschreibung:String(d.description||'').slice(0,300),url:d.url||u}}catch(_){return null}finally{clearTimeout(t)}}
+// Vorschau-Titel aufräumen: Zusätze der Portale weg, Ort herauslesen (z. B. Airbnb „Wohnung in Bremen · ★4,9 · 1 Schlafzimmer“).
+const badTitle=t=>!t||/^(vrbo|fewo-?direkt|airbnb|booking\.com|hometogo|app store|google play|onelink|redirect|loading|just a moment|access denied|attention required|error|404)\b/i.test(t)||INVITE.test(t);
+const cleanTitle=t=>String(t||'').replace(/\s*[|–-]\s*(airbnb|booking\.com|fewo-?direkt|vrbo|hometogo|holidu)\b.*$/i,'').replace(/\s*\((aktualisierte|updated) .*\)\s*$/i,'').replace(/\s*[–-]\s*(aktualisierte|updated) preise.*$/i,'').trim();
+const nameOf=t=>cleanTitle(t).split(/\s+·\s+/)[0].trim();
+function ortOf(t){t=cleanTitle(t);const a=t.split(/\s+·\s+/)[0],m=a.match(/\b(?:in|im|bei|am)\s+([A-ZÄÖÜ][\wÄÖÜäöüß.' -]{1,40})$/);if(m)return m[1].trim();const c=a.split(',');return c.length>1?c[c.length-1].trim().replace(/^\d{4,5}\s+/,''):''}
+// Gleich im Dialog: Name, Ort und Bild holen, solange die Felder leer sind.
+async function ukFormPreview(u){const f=$('#mf'),h=$('#ukhint');if(!f||!h)return;const pl=platOf(u);h.textContent=`Erkannt: ${pl}. Name und Bild werden geholt …`;
+  const p=await linkPreview(u);const g=$('#mf');if(!g||!g.elements.url||urlIn(g.elements.url.value)!==u)return;const hh=$('#ukhint');
+  if(!p||badTitle(p.titel)&&!p.bild){hh.textContent=`${pl} lässt sich gerade nicht automatisch auslesen. Bitte Name, Ort und Preis selbst eintragen.`;return}
+  const nm=badTitle(p.titel)?'':nameOf(p.titel),ort=badTitle(p.titel)?'':ortOf(p.titel);
+  if(nm&&!g.elements.titel.value)g.elements.titel.value=nm;if(ort&&!g.elements.ort.value)g.elements.ort.value=ort;if(p.bild&&g.elements.bild)g.elements.bild.value=p.bild;
+  hh.innerHTML=`${p.bild&&safeUrl(p.bild)?`<img class="ukprev" src="${esc(p.bild)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}Übernommen von ${esc(pl)}: ${[nm&&'Name',ort&&'Ort',p.bild&&'Bild'].filter(Boolean).join(', ')||'nichts'}. Den Preis zeigt ${esc(pl)} nicht öffentlich an, bitte selbst eintragen.`}
 async function ukPreview(id){const x=get('unterkuenfte',id);if(!x||!x.url)return;const p=await linkPreview(x.url);if(!p)return;const cur=get('unterkuenfte',id);if(!cur)return;
-  const part={vorschau:today()};const generic=!cur.titel||cur.titel===cur.plattform||INVITE.test(cur.titel),bad=/^(vrbo|fewo-?direkt|airbnb|booking\.com|hometogo|app store|google play|onelink|redirect|loading|just a moment|access denied|attention required|error|404)\b/i.test(p.titel||'')||INVITE.test(p.titel||'');if(p.titel&&!bad&&generic)part.titel=p.titel;if(p.bild&&!cur.bild)part.bild=p.bild;
+  const part={vorschau:today()};const generic=!cur.titel||cur.titel===cur.plattform||INVITE.test(cur.titel),bad=badTitle(p.titel);if(p.titel&&!bad&&generic)part.titel=nameOf(p.titel);if(!bad&&!cur.ort&&ortOf(p.titel))part.ort=ortOf(p.titel);if(p.bild&&!cur.bild)part.bild=p.bild;
   if(p.url&&p.url!==cur.url){const li=linkInfo(p.url);if(!cur.anreise&&li.anreise){part.anreise=li.anreise;part.abreise=li.abreise}}
   ukMerge(id,part)}
 
@@ -499,29 +511,40 @@ function ukForm(x,pre){const n=!x;x=x||{status:'idee',preisArt:'gesamt',...(pre|
   `<div class="two">${fld('Anreise',inp('anreise',x.anreise,'type="date"'))}${fld('Abreise',inp('abreise',x.abreise,'type="date"'))}</div>`+
   `<div class="two">${fld('Preis €',inp('preis',x.preis,'type="number" step="any" min="0" inputmode="decimal"'))}${fld('Preis gilt',`<select name="preisArt"><option value="gesamt" ${x.preisArt!=='nacht'?'selected':''}>für den ganzen Aufenthalt</option><option value="nacht" ${x.preisArt==='nacht'?'selected':''}>pro Nacht</option></select>`)}</div>`+
   fld('Notiz',`<textarea name="notiz" style="min-height:60px" placeholder="z. B. Hund erlaubt, Strand 300 m, Sauna">${esc(x.notiz)}</textarea>`)+
-  (n?`<label class="cb"><input type="checkbox" name="schon" ${x.schonGebucht?'checked':''}> Schon gebucht, gleich die Buchungsdaten eintragen</label>`:'')+`<input type="hidden" name="plattform" value="${esc(x.plattform)}"><p class="mut" id="ukhint">${n?'Name, Bild und Zeitraum werden aus dem Link geholt, soweit die Seite es zulässt. Alles lässt sich auch selbst eintragen.':''}</p>`,
+  (n?`<label class="cb"><input type="checkbox" name="schon" ${x.schonGebucht?'checked':''}> Schon gebucht, gleich die Buchungsdaten eintragen</label>`:'')+`<input type="hidden" name="plattform" value="${esc(x.plattform)}"><input type="hidden" name="bild" value="${esc(x.bild)}"><p class="mut" id="ukhint">${n?'Name, Bild und Zeitraum werden aus dem Link geholt, soweit die Seite es zulässt. Alles lässt sich auch selbst eintragen.':''}</p>`,
   fd=>{let r=g(fd,'reise');const url=urlIn(g(fd,'url'))||g(fd,'url'),li=url?linkInfo(url):{};
-    const o={...x,url,titel:g(fd,'titel'),ort:g(fd,'ort'),anreise:g(fd,'anreise'),abreise:g(fd,'abreise'),preis:g(fd,'preis')===''?'':Number(g(fd,'preis').replace(',','.'))||'',preisArt:g(fd,'preisArt')||'gesamt',notiz:g(fd,'notiz'),plattform:li.plattform||x.plattform||''};
+    const o={...x,url,titel:g(fd,'titel'),ort:g(fd,'ort'),anreise:g(fd,'anreise'),abreise:g(fd,'abreise'),preis:g(fd,'preis')===''?'':Number(g(fd,'preis').replace(',','.'))||'',preisArt:g(fd,'preisArt')||'gesamt',notiz:g(fd,'notiz'),plattform:li.plattform||x.plattform||'',bild:g(fd,'bild')||x.bild||''};
     if(!o.url&&!o.titel&&!o.ort)return false;if(o.abreise&&o.anreise&&o.abreise<o.anreise)o.abreise='';
     if(r==='_neu'||!r){const nm=g(fd,'neuReise')||o.ort||'Neue Reise',a=isDate(o.anreise)?o.anreise:ds(addD(new Date(),30)),b=isDate(o.abreise)?o.abreise:ds(addD(pd(a),7));
       r=uid();put('urlaub',{id:r,titel:nm,ziel:o.ort||'',von:a,bis:b,teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()})}
     o.reise=r;let nid;
     if(n){o.von=me();o.ts=Date.now();o.stimmen=o.von?{[o.von]:1}:{};o.kommentare={};nid=put('unterkuenfte',o)}
     // Beim Bearbeiten nur die Felder des Dialogs schreiben, damit inzwischen abgegebene Stimmen und Kommentare bleiben.
-    else{const{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise}=o;ukMerge(x.id,{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise});nid=x.id}const schon=n&&fd.has('schon');Promise.resolve(nid).then(id=>{if(n||(o.url&&o.url!==x.url))ukPreview(id);if(schon)setTimeout(()=>{const y=get('unterkuenfte',id);y&&ukBookForm(y)},60)});
+    else{const{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise,bild}=o;ukMerge(x.id,{url,titel,ort,anreise,abreise,preis,preisArt,notiz,plattform,reise,bild});nid=x.id}const schon=n&&fd.has('schon');Promise.resolve(nid).then(id=>{if(!o.bild&&(n||(o.url&&o.url!==x.url)))ukPreview(id);if(schon)setTimeout(()=>{const y=get('unterkuenfte',id);y&&ukBookForm(y)},60)});
     trip=r;tTab='unterkunft';const u=get('urlaub',r);if(u&&isDate(u.von)){tlS=new Date(pd(u.von).getFullYear(),pd(u.von).getMonth(),1);tlD=null}
     if(tab!=='urlaub')go('urlaub');else render()},
   n?null:()=>ukRemove(x.id),'Unterkunft löschen');
-  if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();ukFillFromText(t,'')}catch(_){$('#ukhint').textContent='Einfügen nicht erlaubt. Bitte den Link ins Feld drücken und „Einfügen“ wählen.'}})},0)}
+  $('#mf').dataset.ukLast=x.url||'';
+  if(n&&urlIn(x.url))setTimeout(()=>ukFormPreview(urlIn(x.url)),0);
+  // Einfügen-Knopf: Nur das Lesen der Zwischenablage steht im try, damit ein Fehler beim Verarbeiten nicht als „nicht erlaubt“ erscheint.
+  if(canPaste)setTimeout(()=>{const b=$('#mb [data-x=paste]');b&&b.addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(_){}
+    if(urlIn(t))ukFillFromText(t,'');else{const h=$('#ukhint');if(h)h.textContent='Die Zwischenablage enthält keinen Link. Tippe ins Feld und wähle „Einfügen“.';const i=$('#mf [name=url]');i&&i.focus()}})},0)}
 // Füllt den Dialog aus einem geteilten oder eingefügten Text.
 function ukFillFromText(text,title){const f=$('#mf'),u=urlIn(text)||urlIn(title);if(!f)return;const set=(n,v)=>{const i=f.elements[n];if(i&&v&&!i.value)i.value=v};
   if(u){f.elements.url.value=u;ukLinkChanged()}const tt=titleIn(text,u)||titleIn(title,u);if(tt&&!/^https?:/.test(tt))set('titel',tt);if(INVITE.test(text+' '+title)&&f.elements.schon){f.elements.schon.checked=true;set('notiz',String(text).replace(u,'').trim())}}
-function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const u=urlIn(f.elements.url.value);if(!u)return;if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
+function ukLinkChanged(){const f=$('#mf');if(!f||!f.elements.url)return;const raw=f.elements.url.value,u=urlIn(raw);if(!u)return;
+  // Nur einen geänderten Link auswerten, sonst würde z. B. das Verlassen des Feldes eine bewusst gewählte Reise überschreiben.
+  if(raw===f.dataset.ukLast)return;f.dataset.ukLast=raw;
+  // Ganzer geteilter Text (z. B. Einladung mit Link) ins Feld eingefügt: Text auswerten, Link übernehmen.
+  if(raw.trim()!==u&&/\s/.test(raw.trim())){f.elements.url.value=u;ukFillFromText(raw,'');return}if(u!==f.elements.url.value)f.elements.url.value=u;const li=linkInfo(u);
   f.elements.plattform.value=li.plattform||'';['anreise','abreise'].forEach(k=>{if(li[k]&&!f.elements[k].value)f.elements[k].value=li[k]});
   if(li.anreise&&f.elements.reise){const r=guessTrip(li.anreise,li.abreise);if(r){f.elements.reise.value=r;ukTripSel()}}
-  $('#ukhint').textContent=li.plattform?`Erkannt: ${li.plattform}${li.anreise?`, ${fmtK(li.anreise)} – ${li.abreise?fmtK(li.abreise):'?'}`:''}. Name und Bild werden nach dem Speichern geholt.`:''}
+  $('#ukhint').textContent=li.plattform?`Erkannt: ${li.plattform}${li.anreise?`, ${fmtK(li.anreise)} – ${li.abreise?fmtK(li.abreise):'?'}`:''}.`:'';if(li.plattform)ukFormPreview(u)}
 function ukTripSel(){const f=$('#mf'),nr=f&&f.querySelector('.nr');if(nr)nr.hidden=f.elements.reise.value!=='_neu'}
 $('#mb').addEventListener('input',e=>{if(e.target.name==='url')ukLinkChanged()});
+// iOS meldet Einfügen nicht immer als input: zusätzlich nach paste und beim Verlassen des Feldes auswerten.
+$('#mb').addEventListener('paste',e=>{if(e.target.name==='url')setTimeout(ukLinkChanged,0)});
+$('#mb').addEventListener('focusout',e=>{if(e.target.name==='url')ukLinkChanged()});
 $('#mb').addEventListener('change',e=>{if(e.target.name==='reise')ukTripSel()});
 
 /* Dialog: Buchung festhalten */
