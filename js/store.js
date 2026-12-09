@@ -86,7 +86,18 @@ async function firebaseStore(onData, onState) {
     async merge(c, id, part) { await F.setDoc(F.doc(col(c), id), part, { merge: true }); },
     async putFile(id, body) { await F.setDoc(F.doc(col(FILES), id), body); },
     async getFile(id) { const d = await F.getDoc(F.doc(col(FILES), id)); return d.exists() ? d.data() : null; },
-    async delFile(id) { await F.deleteDoc(F.doc(col(FILES), id)); }
+    async delFile(id) { await F.deleteDoc(F.doc(col(FILES), id)); },
+    // Push-Nachrichten: Geräte-Kennung (Token) von Firebase Cloud Messaging holen bzw. löschen.
+    // reg ist die Anmeldung von sw.js, der die Nachrichten anzeigt.
+    async pushToken(reg) {
+      const M = await import(base + 'firebase-messaging.js');
+      if (!(await M.isSupported())) throw new Error('Push wird von diesem Browser nicht unterstützt');
+      return M.getToken(M.getMessaging(app), { vapidKey: CONFIG.vapidKey, serviceWorkerRegistration: reg });
+    },
+    async pushDelete() {
+      const M = await import(base + 'firebase-messaging.js');
+      try { await M.deleteToken(M.getMessaging(app)); } catch (e) { console.warn(e); }
+    }
   };
   // Einmalige Übernahme: Was vor der Firebase-Einrichtung nur lokal in diesem Browser gespeichert war,
   // wird beim ersten Anmelden hochgeladen. Einträge, die es in Firebase schon gibt, bleiben unverändert.

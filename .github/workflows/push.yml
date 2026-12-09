@@ -1,0 +1,45 @@
+# Push-Nachrichten: schaut alle 15 Minuten nach, ob eine Erinnerung oder ein Termin fällig ist,
+# und schickt sie an die Handys der Familie. Kostenlos (öffentliches Repository), keine Kreditkarte nötig.
+# Braucht das Secret FIREBASE_SERVICE_ACCOUNT (siehe README, „Push-Nachrichten einrichten“).
+name: Push-Nachrichten
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+    # Einmal pro Woche: verhindert, dass GitHub den Zeitplan nach 60 Tagen ohne Änderungen am Repository abschaltet
+    - cron: '7 3 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: push
+  cancel-in-progress: false
+
+jobs:
+  senden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: push
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: push/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: node --test
+      - name: Fällige Nachrichten senden
+        run: node send.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Zeitplan wach halten
+        if: github.event.schedule == '7 3 * * 1'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/push.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
