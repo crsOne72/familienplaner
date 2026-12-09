@@ -368,9 +368,10 @@ async function pushProbe(){const m=$('#pmsg');try{const r=await swReg();await r.
   await store.merge('push',devId(),{probe:Date.now()});m.textContent='Eine Nachricht sollte gleich erscheinen. Die zweite kommt in den nächsten 15 Minuten über den Server. Wenn auch sie ankommt, ist alles eingerichtet.'}
   catch(err){console.error(err);m.textContent='Das hat nicht geklappt: '+(err&&err.message||err)}}
 // Beim Start: Token und Person auffrischen (Firebase tauscht Tokens gelegentlich aus).
-let pushSynced=false;
-function pushSync(){if(pushSynced||!pushOk()||!pushIsOn()||!me()||!loaded.has('familie'))return;pushSynced=true;
-  swReg().then(r=>store.pushToken(r)).then(pushSave).catch(err=>console.warn('Push auffrischen',err))}
+// Auch wenn sich die Person dieses Geräts ändert („Nicht …?“ oder neue Google-Adresse), wird neu gespeichert.
+let pushSyncedFor='';
+function pushSync(){const k=me();if(!pushOk()||!pushIsOn()||!k||k===pushSyncedFor||!loaded.has('familie'))return;pushSyncedFor=k;
+  swReg().then(r=>store.pushToken(r)).then(pushSave).catch(err=>{pushSyncedFor='';console.warn('Push auffrischen',err)})}
 
 /* ---------- Mein Tag: beim Öffnen die heutigen Termine und fälligen Erinnerungen ---------- */
 // Jedes Google-Konto wird einmal einer Person zugeordnet. Die Zuordnung liegt in Firestore unter
@@ -388,7 +389,7 @@ const userMail=()=>store&&store.mode==='firebase'&&store.user&&store.user.email?
 function me(){const u=userMail(),pm=u&&pers().find(p=>mailsOf(p).includes(u));if(pm)return pm.k;
   const id=kontoId(),d=id&&get('familie',id),k=id?d&&d.person:ls(ME_KEY);return k&&pOf(k)?k:''}
 // Mit Anmeldung: Die Adresse wird bei der gewählten Person eingetragen (und bei allen anderen entfernt).
-function setMe(k){const raw=store&&store.user&&store.user.email,u=userMail();if(!u){ls(ME_KEY,k);return}
+function setMe(k){setTimeout(pushSync,0);const raw=store&&store.user&&store.user.email,u=userMail();if(!u){ls(ME_KEY,k);return}
   const list=pers().map(p=>{const own=String(p.mail||'').split(/[\s,;]+/).filter(x=>x&&normMail(x)!==u);if(p.k===k)own.push(raw);return{...p,mail:own.join(', ')}});
   put('familie',{id:'personen',list});
   // Zusätzlich eigenes Dokument pro Konto: Falls zwei gleichzeitig wählen und sich die Personenliste gegenseitig überschreibt, bleibt die Zuordnung erhalten.

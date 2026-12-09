@@ -17,7 +17,13 @@ test('Termin 1 Stunde vorher', () => {
   assert.equal(m.length, 1);
   assert.deepEqual(m[0].personen, ['christian']);
   assert.equal(m[0].text, 'Heute um 14:30 (in einer Stunde) · Praxis');
-  assert.equal(faellig({ termine }, at('2026-12-10', '14:40')).length, 0); // schon angefangen
+  assert.equal(faellig({ termine }, at('2026-12-10', '15:05')).length, 0); // längst angefangen
+});
+
+test('Termin „zum Beginn“ überlebt den 15-Minuten-Takt', () => {
+  const termine = [{ id: 'z', titel: 'Training', datum: '2026-12-10', zeit: '10:05', push: '0' }];
+  assert.equal(faellig({ termine }, at('2026-12-10', '10:00')).length, 0);
+  assert.equal(faellig({ termine }, at('2026-12-10', '10:15'))[0].text, 'Heute um 10:05');
 });
 
 test('Termin ohne push-Feld bekommt keine Nachricht', () => {

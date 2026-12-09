@@ -56,9 +56,10 @@ export function faellig({ termine = [], erinnerungen = [] }, now = Date.now()) {
       // Ganztägig: jede Angabe außer „am Vortag“ heißt um 8 Uhr am Tag selbst.
       const senden = p === 'vortag' ? berlin(addDays(d, -1), '18:00') : ganz ? beginn : beginn - (Number(p) || 0) * 60000;
       // Zu spät: Termin hat schon begonnen (ganztägig: Tag vorbei) oder Sendezeit zu lange her
-      const schluss = ganz ? berlin(addDays(d, 1), '00:00') : beginn + 5 * 60000;
+      // Etwas Spielraum nach Beginn, weil der Auftrag nur alle 15 Minuten (und oft verspätet) läuft.
+      const schluss = ganz ? berlin(addDays(d, 1), '00:00') : beginn + 30 * 60000;
       if (senden > now || now - senden > NACHHOLEN_MS || now >= schluss) continue;
-      const wann = p === 'vortag' ? (ganz ? 'Morgen' : `Morgen um ${e.zeit}`) : ganz ? 'Heute' : (vorherText(p) && now < beginn - 5 * 60000 ? `Heute um ${e.zeit} (${vorherText(p)})` : `Jetzt, ${e.zeit}`);
+      const wann = p === 'vortag' ? (ganz ? 'Morgen' : `Morgen um ${e.zeit}`) : ganz ? 'Heute' : (vorherText(p) && now < beginn - 5 * 60000 ? `Heute um ${e.zeit} (${vorherText(p)})` : now < beginn + 60000 ? `Jetzt, ${e.zeit}` : `Heute um ${e.zeit}`);
       out.push({
         key: `t_${e.id}_${d}_${p}`,
         personen: wer(e.wer),

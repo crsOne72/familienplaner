@@ -29,44 +29,49 @@ console.log(`${aktiv.length} Gerät(e) mit Push, ${termine.length} Termine, ${er
 const WEG = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']);
 
 async function senden(ziele, msg) {
-  if (!ziele.length) return 0;
-  if (TROCKEN) { console.log('  (trocken)', ziele.map(g => g.person).join(', '), '|', msg.titel, '|', msg.text); return ziele.length; }
+  if (TROCKEN) { console.log('  (trocken)', ziele.map(g => g.person).join(', '), '|', msg.titel, '|', msg.text); return { ok: ziele.length, fehl: [] }; }
   const res = await fcm.sendEach(ziele.map(g => ({
     token: g.token,
     // Nur Daten: Die Anzeige übernimmt sw.js im Planer (gleich auf iPhone, Android und PC).
     data: { titel: msg.titel, text: msg.text, ziel: msg.ziel || '', tag: msg.key },
     webpush: { headers: { Urgency: 'high', TTL: String(6 * 3600) } }
   })));
-  let ok = 0;
+  let ok = 0; const fehl = [];
   await Promise.all(res.responses.map(async (r, i) => {
     if (r.success) { ok++; return; }
     const code = r.error && r.error.code;
     console.log(`  Fehler bei Gerät ${ziele[i].id}: ${code}`);
     if (WEG.has(code)) await col('push').doc(ziele[i].id).delete();
+    else fehl.push(ziele[i]);
   }));
-  return ok;
+  return { ok, fehl };
 }
 
 let n = 0;
 for (const msg of faellig({ termine, erinnerungen })) {
-  const ziele = aktiv.filter(g => !msg.personen.length || msg.personen.includes(g.person));
+  let ziele = aktiv.filter(g => !msg.personen.length || msg.personen.includes(g.person));
   if (!ziele.length) continue;
-  // Erst den Eintrag anlegen: create() schlägt fehl, wenn es ihn schon gibt. So geht nichts doppelt raus,
-  // auch wenn sich zwei Läufe überschneiden.
-  const log = col('pushlog').doc(msg.key);
-  if (!TROCKEN) { try { await log.create({ ts: Date.now() }); } catch (e) { continue; } }
+  // Pro Gerät erst den Eintrag anlegen: create() schlägt fehl, wenn es ihn schon gibt. So geht nichts doppelt raus,
+  // auch wenn sich zwei Läufe überschneiden. Ging die Zustellung schief, wird der Eintrag wieder gelöscht,
+  // damit der nächste Lauf es für dieses Gerät noch einmal versucht.
+  const log = g => col('pushlog').doc(`${msg.key}__${g.id}`);
+  if (!TROCKEN) ziele = (await Promise.all(ziele.map(g => log(g).create({ ts: Date.now() }).then(() => g, () => null)))).filter(Boolean);
+  if (!ziele.length) continue;
   console.log(`Sende ${msg.key} an ${ziele.length} Gerät(e)`);
-  const ok = await senden(ziele, msg);
-  if (!ok && !TROCKEN) await log.delete(); // beim nächsten Lauf noch einmal versuchen
-  n += ok;
+  let fehl;
+  try { const r = await senden(ziele, msg); n += r.ok; fehl = r.fehl; }
+  catch (e) { console.log('  Versand fehlgeschlagen:', e.message); fehl = ziele; }
+  if (!TROCKEN) await Promise.all(fehl.map(g => log(g).delete().catch(() => {})));
 }
 
 // Probe-Nachricht: im Planer unter Familie > Benachrichtigungen angefordert
 for (const g of aktiv.filter(g => g.probe && !(g.probeGesendet >= g.probe))) {
   console.log(`Probe an Gerät ${g.id}`);
-  const ok = await senden([g], { key: 'probe-' + g.id, titel: 'Familienplaner', text: 'Probe angekommen. Push-Nachrichten funktionieren auf diesem Gerät.', ziel: '#uebersicht' });
-  if (!TROCKEN) await col('push').doc(g.id).set({ probeGesendet: Date.now() }, { merge: true });
-  n += ok;
+  try {
+    const r = await senden([g], { key: 'probe-' + g.id, titel: 'Familienplaner', text: 'Probe angekommen. Push-Nachrichten funktionieren auf diesem Gerät.', ziel: '#uebersicht' });
+    if (!TROCKEN && r.ok) await col('push').doc(g.id).set({ probeGesendet: Date.now() }, { merge: true });
+    n += r.ok;
+  } catch (e) { console.log('  Probe fehlgeschlagen:', e.message); }
 }
 
 // Aufräumen: Versand-Einträge älter als 14 Tage löschen
