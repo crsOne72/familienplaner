@@ -18,5 +18,5 @@ export const CONFIG = {
   // Für Push-Nachrichten aufs Handy: Firebase-Konsole > Projekteinstellungen > Cloud Messaging >
   // Web-Push-Zertifikate > Schlüsselpaar generieren, den angezeigten Schlüssel hier eintragen.
   // Er ist öffentlich und darf im Code stehen. Leer = Push ist im Planer ausgeblendet.
-  vapidKey: ''
+  vapidKey: 'BGAfY6yapJaHikXRXIpXxkPAELhgbeHvAuCOlbfrK4iEZzla0uFvfHZCbXDrfbqua_NdXyD4QwFvpOK3C0bzLi4'
 };
