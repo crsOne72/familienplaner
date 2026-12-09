@@ -14,6 +14,9 @@ js/store.js         Speicher: lokal im Browser oder Firebase
 js/config.js        Deine Einstellungen (Firebase-Zugang, Familienname)
 firestore.rules     Wer auf die Daten zugreifen darf
 favicon.svg         Symbol im Browser-Tab
+sw.js               Offline-Speicher und Anzeige der Push-Nachrichten
+push/               Versand der Push-Nachrichten (läuft auf GitHub, nicht im Browser)
+.github/workflows/push.yml   Startet den Versand alle 15 Minuten
 ```
 
 Solange in `js/config.js` kein Firebase-Zugang eingetragen ist, speichert der Planer nur im Browser des jeweiligen Geräts. So kannst du ihn sofort ausprobieren.
@@ -66,6 +69,32 @@ Jede Reise hat den Reiter **Unterkünfte**. Dort sammelt ihr Links von Booking.c
 - Anhänge (PDF, Fotos) liegen in Firestore in der Sammlung `dateien`, weil Firebase Storage den kostenpflichtigen Blaze-Tarif braucht. Ein Anhang darf daher höchstens ca. 700 KB groß sein; Fotos werden automatisch verkleinert. Anhänge sind nicht Teil der Sicherungsdatei.
 - Storno-Frist und Restzahlung werden als Erinnerung angelegt (3 Tage vorher fällig), der Preis landet im Budget der Reise, die Aufgabe „Unterkunft buchen“ wird abgehakt. Check-in und Check-out stehen im Kalender.
 
+## Push-Nachrichten aufs Handy
+
+Fällige Erinnerungen und Termine kommen als Push-Nachricht aufs Handy, auch wenn der Planer geschlossen ist. Das kostet nichts und braucht keinen Blaze-Tarif:
+
+- **Firebase Cloud Messaging** stellt die Nachrichten zu (kostenlos, ohne Mengenlimit).
+- **GitHub Actions** schaut alle 15 Minuten nach, was fällig ist (`.github/workflows/push.yml` startet `push/send.mjs`). Für öffentliche Repositories ist das kostenlos.
+- Jedes Gerät, auf dem Push eingeschaltet ist, legt in Firestore unter `push/<geraet>` seine Kennung und die Person ab. Was verschickt wurde, steht 14 Tage lang in `pushlog`, damit nichts doppelt kommt.
+
+**Wann kommt was?**
+- Erinnerungen: am Fälligkeitstag zur eingetragenen Uhrzeit, ohne Uhrzeit um 8 Uhr.
+- Termine: wie beim Termin unter „Push-Erinnerung“ gewählt (zum Beginn, 15/30/60/120 Minuten vorher oder am Vortag um 18 Uhr). Ganztägige Termine um 8 Uhr. Neue Termine stehen auf „1 Stunde vorher“, ältere Termine bekommen erst eine Nachricht, wenn man es dort einstellt.
+- Jede Person bekommt nur, was sie selbst betrifft oder niemandem zugeordnet ist.
+- GitHub startet zeitgesteuerte Aufträge nicht auf die Minute genau. Eine Nachricht kann daher bis zu etwa 15 Minuten, selten auch später ankommen. Was über 3 Stunden zu spät wäre, wird nicht mehr verschickt.
+
+### Einrichten (einmalig, ca. 10 Minuten)
+
+1. **Web-Push-Schlüssel erzeugen:** Firebase-Konsole > Zahnrad > **Projekteinstellungen > Cloud Messaging**. Ganz unten bei **Web-Konfiguration / Web-Push-Zertifikate** auf **Schlüsselpaar generieren** klicken. Den angezeigten Schlüssel (beginnt meist mit `B`, ca. 88 Zeichen) in `js/config.js` bei `vapidKey` eintragen. Er ist öffentlich und darf im Code stehen.
+2. **Schlüssel für den Versand holen:** Firebase-Konsole > Zahnrad > **Projekteinstellungen > Dienstkonten** > **Neuen privaten Schlüssel generieren**. Es wird eine JSON-Datei heruntergeladen. **Diese Datei ist geheim** und gehört nicht ins Repository.
+3. **Als GitHub-Secret hinterlegen:** Im Repository **Settings > Secrets and variables > Actions > New repository secret**. Name: `FIREBASE_SERVICE_ACCOUNT`, Wert: den kompletten Inhalt der JSON-Datei hineinkopieren, speichern. Danach die heruntergeladene Datei löschen.
+4. **Ausprobieren:** Unter **Actions > Push-Nachrichten > Run workflow** einmal von Hand starten. Im Protokoll steht z. B. „0 Gerät(e) mit Push“.
+5. **Auf jedem Handy einschalten:** Planer öffnen (iPhone: als App vom Home-Bildschirm, ab iOS 16.4), **Familie > Push-Nachrichten > Auf diesem Gerät einschalten**, Mitteilungen erlauben. Mit **Probe-Nachricht schicken** testen: Eine Nachricht kommt sofort, eine zweite über den Server in den nächsten 15 Minuten.
+
+Hinweis: GitHub schaltet Zeitpläne in öffentlichen Repositories ab, wenn es 60 Tage lang keine Änderung gab. Der Auftrag schaltet sich deshalb einmal pro Woche selbst wieder ein. Sollte er trotzdem einmal stehen bleiben, steht unter **Actions** ein Hinweis mit Knopf zum Wiedereinschalten.
+
+Lokal ohne Senden ansehen, was gerade fällig wäre: im Ordner `push` `npm ci` und dann `FIREBASE_SERVICE_ACCOUNT="$(cat schluessel.json)" node send.mjs --trocken`.
+
 ## Daten sichern
 
 Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder spielst eine Sicherung wieder ein. Das funktioniert lokal und mit Firebase, zum Beispiel um vom lokalen Ausprobieren auf Firebase umzuziehen.
@@ -76,12 +105,14 @@ Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder 
 - **Feiertage NRW** werden automatisch berechnet (Funktion `hols`).
 - **Farben und Schriften** stehen oben in `css/style.css` als Variablen.
 - **Datenmodell** (Sammlungen in Firestore unter `planer/<familie>/…`):
-  - `termine` {titel, datum, bis, ganz, zeit, ende, wer[], ort, wdh, notiz}
+  - `termine` {titel, datum, bis, ganz, zeit, ende, wer[], ort, wdh, notiz, push}
   - `essen` (Dokument pro Kalenderwoche, z. B. `2026-W50`) {tage: {0..6: {gericht, zutaten}}}
   - `einkauf` {text, erledigt, ts}
-  - `erinnerungen` {text, faellig, wer, erledigt}
+  - `erinnerungen` {text, faellig, zeit, wer, erledigt}
   - `notizen` {titel, text, angeheftet, ts}
   - `kontakte` {name, kat, tel, tel2, mail, adr, notiz}
   - `urlaub` {titel, ziel, von, bis, teilnehmer[], farbe, packliste[], aufgaben[], budget{posten[]}, notizen}
   - `arbeitsurlaub` {wer, von, bis, status, beantragtAm, genehmigtAm, notiz}
   - `familie/personen` {list: [{k, name, col, anspruch}]}
+  - `push` (ein Dokument pro Gerät) {person, token, uid, geraet, ts, probe, probeGesendet}
+  - `pushlog` (vom Versand geschrieben) {ts}

@@ -2,6 +2,7 @@
 // Ansichten: Übersicht, Kalender (Monat/Jahr), Urlaub, Essensplan, Einkauf, Erinnerungen & Notizen, Kontakte.
 // Daten kommen über js/store.js (lokal oder Firebase).
 import { createStore, COLS, deepMerge } from './store.js';
+import { CONFIG } from './config.js';
 
 // Beschriftet Tabellenzellen für die gestapelte Handy-Ansicht.
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
@@ -175,7 +176,7 @@ function vEinkauf(){const o=S.einkauf.filter(x=>!x.erledigt).sort((a,b)=>(a.ts||
   <p><button class="btn g s" data-act="shopCopy">Liste kopieren</button> <span class="mut" role="status">${esc(cpyMsg)}</span></p><p class="mut">Mit „Liste kopieren“ kannst du den Zettel z. B. per Nachricht verschicken.</p></section></div>`}
 
 const byF=(a,b)=>(a.faellig||'9999').localeCompare(b.faellig||'9999');
-const remHtml=r=>{const t=today(),late=!r.erledigt&&isDate(r.faellig)&&r.faellig<t;return `<div class="item"><button class="chk${r.erledigt?' on':''}" data-act="rem" data-id="${esc(r.id)}" aria-label="${r.erledigt?'Wieder öffnen':'Erledigt'}">${r.erledigt?'✓':''}</button><span class="grow"><span class="${r.erledigt?'done':''}">${esc(r.text)}</span><br><span class="mut ${late?'late':''}">${isDate(r.faellig)?(late?'überfällig seit ':r.faellig===t?'heute · ':'bis ')+fmt(r.faellig):'ohne Datum'}</span> ${chips(r.wer?[r.wer]:[])}</span><button class="ib" data-act="remEdit" data-id="${esc(r.id)}" aria-label="Bearbeiten">✎</button></div>`};
+const remHtml=r=>{const t=today(),late=!r.erledigt&&isDate(r.faellig)&&r.faellig<t;return `<div class="item"><button class="chk${r.erledigt?' on':''}" data-act="rem" data-id="${esc(r.id)}" aria-label="${r.erledigt?'Wieder öffnen':'Erledigt'}">${r.erledigt?'✓':''}</button><span class="grow"><span class="${r.erledigt?'done':''}">${esc(r.text)}</span><br><span class="mut ${late?'late':''}">${isDate(r.faellig)?(late?'überfällig seit ':r.faellig===t?'heute · ':'bis ')+fmt(r.faellig)+(r.zeit?', '+esc(r.zeit):''):'ohne Datum'}</span> ${chips(r.wer?[r.wer]:[])}</span><button class="ib" data-act="remEdit" data-id="${esc(r.id)}" aria-label="Bearbeiten">✎</button></div>`};
 function vMerk(){const o=S.erinnerungen.filter(r=>!r.erledigt).sort(byF),d=S.erinnerungen.filter(r=>r.erledigt);
   const ns=[...S.notizen].sort((a,b)=>(b.angeheftet?1:0)-(a.angeheftet?1:0)||(b.ts||0)-(a.ts||0));
   return `<h2>Erinnerungen & Notizen</h2><div class="split even"><section class="card"><div class="bar"><h3 class="sp" style="margin:0">Wichtige Erinnerungen</h3><button class="btn s" data-act="remNew">+ Erinnerung</button></div>
@@ -297,18 +298,20 @@ const fld=(l,inner)=>`<label class="fld"><span>${l}</span>${inner}</label>`;
 const inp=(n,v,ex='')=>`<input name="${n}" value="${esc(v)}" ${ex}>`;
 const g=(fd,k)=>String(fd.get(k)||'').trim();
 
-function evForm(e,d){const n=!e;e=e||{datum:d||sel,wer:flt==='alle'?pers().map(p=>p.k):[flt],wdh:'keine'};
+// Push vor einem Termin: Minuten vorher, 'vortag' = am Vortag um 18 Uhr. Ganztägig: um 8 Uhr am Tag (außer „am Vortag“).
+const PUSHV=[['','keine'],['0','zum Beginn'],['15','15 Minuten vorher'],['30','30 Minuten vorher'],['60','1 Stunde vorher'],['120','2 Stunden vorher'],['vortag','am Vortag um 18 Uhr']];
+function evForm(e,d){const n=!e;e=e||{datum:d||sel,wer:flt==='alle'?pers().map(p=>p.k):[flt],wdh:'keine',push:'60'};
   modal(n?'Neuer Termin':'Termin bearbeiten',fld('Was?',inp('titel',e.titel,'required placeholder="z. B. Zahnarzt"'))+`<div class="two">${fld('Datum',inp('datum',e.datum,'type="date" required'))}${fld('bis (mehrtägig)',inp('bis',e.bis,'type="date"'))}</div>
   <label class="cb"><input type="checkbox" name="ganz" ${e.ganz?'checked':''}> ganztägig</label><div class="two">${fld('Beginn',inp('zeit',e.zeit,'type="time"'))}${fld('Ende',inp('ende',e.ende,'type="time"'))}</div>
   <div class="fld"><span>Wer? (mehrere = gemeinsamer Termin)</span>${picks(e.wer||[])}</div>${fld('Ort',inp('ort',e.ort))}
-  ${fld('Wiederholen',`<select name="wdh">${[['keine','nie'],['woche','jede Woche'],['monat','jeden Monat'],['jahr','jedes Jahr (z. B. Geburtstag)']].map(([k,l])=>`<option value="${k}" ${e.wdh===k?'selected':''}>${l}</option>`).join('')}</select>`)}${fld('Notiz',`<textarea name="notiz" style="min-height:70px">${esc(e.notiz)}</textarea>`)}`,
-  fd=>{const o={id:e.id,titel:g(fd,'titel'),datum:g(fd,'datum'),bis:g(fd,'bis'),ganz:fd.has('ganz'),zeit:g(fd,'zeit'),ende:g(fd,'ende'),wer:fd.getAll('wer'),ort:g(fd,'ort'),wdh:g(fd,'wdh')||'keine',notiz:g(fd,'notiz')};if(!o.titel||!isDate(o.datum))return false;if(o.bis&&o.bis<o.datum)o.bis='';put('termine',o);sel=o.datum},n?null:()=>del('termine',e.id))}
+  ${fld('Wiederholen',`<select name="wdh">${[['keine','nie'],['woche','jede Woche'],['monat','jeden Monat'],['jahr','jedes Jahr (z. B. Geburtstag)']].map(([k,l])=>`<option value="${k}" ${e.wdh===k?'selected':''}>${l}</option>`).join('')}</select>`)}${pushOk()?fld('Push-Erinnerung aufs Handy (ganztägig: um 8 Uhr)',`<select name="push">${PUSHV.map(([k,l])=>`<option value="${k}" ${String(e.push??'')===k?'selected':''}>${l}</option>`).join('')}</select>`):''}${fld('Notiz',`<textarea name="notiz" style="min-height:70px">${esc(e.notiz)}</textarea>`)}`,
+  fd=>{const o={id:e.id,titel:g(fd,'titel'),datum:g(fd,'datum'),bis:g(fd,'bis'),ganz:fd.has('ganz'),zeit:g(fd,'zeit'),ende:g(fd,'ende'),wer:fd.getAll('wer'),ort:g(fd,'ort'),wdh:g(fd,'wdh')||'keine',notiz:g(fd,'notiz'),push:fd.has('push')?g(fd,'push'):(e.push??'')};if(!o.titel||!isDate(o.datum))return false;if(o.bis&&o.bis<o.datum)o.bis='';put('termine',o);sel=o.datum},n?null:()=>del('termine',e.id))}
 function auForm(a,pre){const n=!a;a=a||{wer:flt!=='alle'?flt:pers()[0].k,von:sel,bis:sel,status:'beantragt',beantragtAm:today(),...(pre||{})};
   modal(n?'Urlaub beim Arbeitgeber':'Urlaub ändern',fld('Wer?',`<select name="wer" required>${persOpts(a.wer,'')}</select>`)+`<div class="two">${fld('Erster Urlaubstag',inp('von',a.von,'type="date" required'))}${fld('Letzter Urlaubstag',inp('bis',a.bis,'type="date" required'))}</div>`+
   fld('Status',`<select name="status">${STAT.map(([k,l])=>`<option value="${k}" ${(a.status||'geplant')===k?'selected':''}>${l}</option>`).join('')}</select>`)+`<div class="two">${fld('Beantragt am',inp('beantragtAm',a.beantragtAm,'type="date"'))}${fld('Genehmigt am',inp('genehmigtAm',a.genehmigtAm,'type="date"'))}</div>`+fld('Notiz (z. B. Vertretung, Antragsnummer)',inp('notiz',a.notiz))+`<p class="mut">Die Arbeitstage (Mo–Fr ohne Feiertage NRW) werden automatisch gezählt.</p>`,
   fd=>{const o={id:a.id,wer:g(fd,'wer'),von:g(fd,'von'),bis:g(fd,'bis'),status:g(fd,'status')||'geplant',beantragtAm:g(fd,'beantragtAm'),genehmigtAm:g(fd,'genehmigtAm'),notiz:g(fd,'notiz')};if(!o.wer||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;if(o.status==='genehmigt'&&!o.genehmigtAm)o.genehmigtAm=today();put('arbeitsurlaub',o)},n?null:()=>del('arbeitsurlaub',a.id))}
-function remForm(r){const n=!r;r=r||{};modal(n?'Neue Erinnerung':'Erinnerung bearbeiten',fld('Woran erinnern?',inp('text',r.text,'required placeholder="z. B. Kfz-Versicherung kündigen"'))+`<div class="two">${fld('Fällig am',inp('faellig',r.faellig,'type="date"'))}${fld('Für wen?',`<select name="wer">${persOpts(r.wer||'')}</select>`)}</div>`,
-  fd=>{if(!g(fd,'text'))return false;put('erinnerungen',{...r,text:g(fd,'text'),faellig:g(fd,'faellig'),wer:g(fd,'wer'),erledigt:!!r.erledigt})},n?null:()=>del('erinnerungen',r.id))}
+function remForm(r){const n=!r;r=r||{};modal(n?'Neue Erinnerung':'Erinnerung bearbeiten',fld('Woran erinnern?',inp('text',r.text,'required placeholder="z. B. Kfz-Versicherung kündigen"'))+`<div class="two">${fld('Fällig am',inp('faellig',r.faellig,'type="date"'))}${fld('Für wen?',`<select name="wer">${persOpts(r.wer||'')}</select>`)}</div>`+(pushOk()?fld('Uhrzeit der Push-Nachricht (leer = 8 Uhr)',inp('zeit',r.zeit,'type="time"')):''),
+  fd=>{if(!g(fd,'text'))return false;put('erinnerungen',{...r,text:g(fd,'text'),faellig:g(fd,'faellig'),zeit:fd.has('zeit')?g(fd,'zeit'):(r.zeit||''),wer:g(fd,'wer'),erledigt:!!r.erledigt})},n?null:()=>del('erinnerungen',r.id))}
 function noteForm(x){const n=!x;x=x||{};modal(n?'Neue Notiz':'Notiz bearbeiten',fld('Titel',inp('titel',x.titel))+fld('Text',`<textarea name="text" rows="8">${esc(x.text)}</textarea>`)+`<label class="cb"><input type="checkbox" name="pin" ${x.angeheftet?'checked':''}> auf der Übersicht anheften</label>`,
   fd=>{if(!g(fd,'titel')&&!g(fd,'text'))return false;put('notizen',{...x,titel:g(fd,'titel'),text:String(fd.get('text')||''),angeheftet:fd.has('pin'),ts:Date.now()})},n?null:()=>del('notizen',x.id))}
 function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Kontakt bearbeiten',fld('Name',inp('name',c.name,'required placeholder="z. B. Hausarzt Dr. …"'))+fld('Kategorie',`<select name="kat">${KAT.map(k=>`<option ${c.kat===k?'selected':''}>${k}</option>`).join('')}</select>`)+`<div class="two">${fld('Telefon',inp('tel',c.tel,'type="tel"'))}${fld('2. Telefon',inp('tel2',c.tel2,'type="tel"'))}</div>`+fld('E-Mail',inp('mail',c.mail,'type="email"'))+fld('Adresse',`<textarea name="adr" style="min-height:70px">${esc(c.adr)}</textarea>`)+fld('Notiz (z. B. Sprechzeiten)',inp('notiz',c.notiz)),
@@ -316,7 +319,7 @@ function ctForm(c){const n=!c;c=c||{kat:'Sonstiges'};modal(n?'Neuer Kontakt':'Ko
 function tripNew(){const a=sel>today()?sel:ds(addD(new Date(),30));const u={id:uid(),titel:'',ziel:'',von:a,bis:ds(addD(pd(a),6)),teilnehmer:pers().map(p=>p.k),farbe:TRIPCOL[S.urlaub.length%TRIPCOL.length],notizen:'',packliste:[],budget:{posten:[]},aufgaben:[],erstellt:new Date().toISOString()};
   modal('Reise planen',fld('Name der Reise',inp('titel','','required placeholder="z. B. Sommerurlaub"'))+fld('Ziel',inp('ziel','','placeholder="z. B. Usedom"'))+`<div class="two">${fld('von',inp('von',u.von,'type="date" required'))}${fld('bis',inp('bis',u.bis,'type="date" required'))}</div><div class="fld"><span>Wer fährt mit?</span>${picks(u.teilnehmer,'tn')}</div>`,
   fd=>{const o={...u,titel:g(fd,'titel'),ziel:g(fd,'ziel'),von:g(fd,'von'),bis:g(fd,'bis'),teilnehmer:fd.getAll('tn')};if(!o.titel||!isDate(o.von))return false;if(!isDate(o.bis)||o.bis<o.von)o.bis=o.von;trip=o.id;tTab='unterkunft';tlD=null;tlS=new Date(pd(o.von).getFullYear(),pd(o.von).getMonth(),1);put('urlaub',o);go('urlaub')})}
-function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional. An der Google-Adresse erkennt der Planer, wer ihn gerade benutzt.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div>${fld('Google-Adresse (zum Erkennen, mehrere mit Komma)',inp('m'+i,p.mail||'','type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com"'))}<label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+(userMail()?'':`<div class="sect"><h3>Ich bin</h3>${fld('Damit dir beim Öffnen nur deine Termine und Erinnerungen angezeigt werden',`<select name="ich">${persOpts(me(),'Noch nicht gewählt')}</select>`)}</div>`)+dataSect(),
+function famForm(){const l=pers();modal('Familie',`<p class="mut">Namen ändern sich überall im Planer. Die Farben ordnen Termine zu. Der Urlaubsanspruch (Tage pro Jahr beim Arbeitgeber) ist optional. An der Google-Adresse erkennt der Planer, wer ihn gerade benutzt.</p>`+l.map((p,i)=>`<div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">${fld(`<span class="chip" style="--c:${col(p.col)}">Person ${i+1}</span>`,inp('n'+i,p.name,i===0?'required':'placeholder="leer lassen zum Entfernen"'))}${fld('Urlaubstage/Jahr',inp('a'+i,p.anspruch??'','type="number" min="0" max="60" inputmode="numeric"'))}</div>${fld('Google-Adresse (zum Erkennen, mehrere mit Komma)',inp('m'+i,p.mail||'','type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com"'))}<label class="cb" style="margin:-4px 0 12px"><input type="checkbox" name="ff${i}" ${p.ferienfrei?'checked':''}> hat in den Schulferien frei (z. B. Lehrkraft)</label>`).join('')+fld('Weitere Person (optional)',inp('neu','','placeholder="Name"'))+pushSect()+(userMail()?'':`<div class="sect"><h3>Ich bin</h3>${fld('Damit dir beim Öffnen nur deine Termine und Erinnerungen angezeigt werden',`<select name="ich">${persOpts(me(),'Noch nicht gewählt')}</select>`)}</div>`)+dataSect(),
   fd=>{const out=l.map((p,i)=>({...p,ferienfrei:fd.has('ff'+i),name:g(fd,'n'+i),mail:g(fd,'m'+i),anspruch:g(fd,'a'+i)===''?'':Number(g(fd,'a'+i))})).filter(p=>p.name);const nn=g(fd,'neu');if(nn)out.push({k:'p'+uid(),name:nn,col:PAL.find(c=>!out.some(p=>p.col===c))||PAL[0],anspruch:''});if(!out.length)return false;const ich=g(fd,'ich');if(ich&&ich!==me())setMe(ich);put('familie',{id:'personen',list:out})})}
 function ics(u){const a=pd(u.von),e=addD(pd(endOf(u)),1),f=d=>ds(d).replace(/-/g,''),x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familienplaner//Urlaub//DE','BEGIN:VEVENT','UID:'+u.id+'@familienplaner','DTSTAMP:'+f(new Date())+'T000000Z','DTSTART;VALUE=DATE:'+f(a),'DTEND;VALUE=DATE:'+f(e),'SUMMARY:'+x(u.titel),'LOCATION:'+x(u.ziel),'DESCRIPTION:'+x('Mit: '+(u.teilnehmer||[]).map(pName).join(', ')),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
@@ -327,8 +330,48 @@ const copy=(txt,ok)=>{try{navigator.clipboard.writeText(txt).then(()=>flash(ok),
 function dataSect(){return `<div class="sect"><h3>Daten</h3><p class="mut">${store&&store.mode==='firebase'?'Eure Daten liegen gemeinsam in Firebase. ':'Die Daten liegen nur in diesem Browser. '}Eine Sicherung ist eine Datei mit allen Einträgen, die du später wieder einspielen kannst.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn g s" data-x="export">Sicherung herunterladen</button><label class="btn g s" style="display:inline-flex;align-items:center">Sicherung einspielen<input type="file" accept="application/json,.json" data-x="import" hidden></label>${store&&store.mode==='firebase'&&store.user?'<button type="button" class="btn g s" data-x="logout">Abmelden</button>':''}</div><p class="mut" id="xmsg" role="status"></p></div>`}
 function exportData(){const me=store&&store.user&&(store.user.displayName||store.user.email)||'';put('familie',{id:'sicherung',am:new Date().toISOString(),von:me?String(me).split(' ')[0]:''});const data={app:'familienplaner',version:1,exportiert:new Date().toISOString(),daten:{}};COLS.forEach(c=>{data.daten[c]=S[c]});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`familienplaner-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 async function importData(file){const j=JSON.parse(await file.text()),d=j.daten||j;let n=0;for(const c of COLS){if(!Array.isArray(d[c]))continue;for(const o of d[c]){if(o&&typeof o==='object'&&o.id){await put(c,o,true);n++}}}render();return n}
-$('#mb').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;if(b.dataset.x==='export')exportData();if(b.dataset.x==='logout'){close();store&&store.logout&&store.logout()}});
+$('#mb').addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;if(x==='export')exportData();
+  if(x==='pushAn')pushOn();if(x==='pushAus')pushOff().then(pushPaint);if(x==='pushProbe')pushProbe();
+  if(x==='logout'){close();if(pushIsOn())await pushOff();store&&store.logout&&store.logout()}});
 $('#mb').addEventListener('change',async e=>{const i=e.target;if(i.dataset.x!=='import'||!i.files[0])return;const m=$('#xmsg');try{const n=await importData(i.files[0]);m.textContent=n+' Einträge eingespielt.'}catch(err){m.textContent='Die Datei konnte nicht gelesen werden.'}i.value=''});
+
+/* ---------- Push-Nachrichten aufs Handy ---------- */
+// Jedes Gerät, auf dem Push eingeschaltet ist, legt in Firestore unter push/<geraet> seine Kennung (Token)
+// von Firebase Cloud Messaging und die Person ab. Verschickt wird von GitHub aus (push/send.mjs, alle 15 Minuten).
+const PUSH_KEY='familienplaner-push',DEV_KEY='familienplaner-geraet';
+const devId=()=>{let d=ls(DEV_KEY);if(!d){d='g'+uid();ls(DEV_KEY,d)}return d};
+const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad|Macintosh.*Mobile/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Gerät'};
+const pushOk=()=>!!(CONFIG.vapidKey&&store&&store.mode==='firebase'&&store.user);
+const pushCan=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const pushIsOn=()=>pushCan()&&Notification.permission==='granted'&&ls(PUSH_KEY)==='an';
+const swReg=async()=>{await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});return navigator.serviceWorker.ready};
+function pushSect(){if(!pushOk())return'';const k=me();let body,btn='';
+  if(isIOS()&&!standalone())body='Auf dem iPhone kommen Push-Nachrichten nur an, wenn der Planer als App auf dem Home-Bildschirm liegt: in Safari auf Teilen und „Zum Home-Bildschirm“ tippen, dann den Planer über das neue Symbol öffnen und hier einschalten.';
+  else if(!pushCan())body='Dieser Browser kann keine Push-Nachrichten empfangen.';
+  else if(Notification.permission==='denied')body='Mitteilungen sind für den Planer auf diesem Gerät blockiert. Erlaube sie in den Einstellungen des Geräts (iPhone: Einstellungen › Mitteilungen › Familie) und öffne den Planer dann neu.';
+  else if(pushIsOn()){body=`Auf diesem Gerät eingeschaltet${k?' für '+esc(pName(k)):''}.`;btn=`<button type="button" class="btn g s" data-x="pushProbe">Probe-Nachricht schicken</button><button type="button" class="btn g s" data-x="pushAus">Ausschalten</button>`}
+  else{body='Auf diesem Gerät ausgeschaltet.';btn=`<button type="button" class="btn s" data-x="pushAn">Auf diesem Gerät einschalten</button>`}
+  return `<div class="sect" id="psect"><h3>Push-Nachrichten</h3><p class="mut">Erinnerungen kommen am Fälligkeitstag (ohne Uhrzeit um 8 Uhr), Termine so, wie beim Termin unter „Push-Erinnerung“ eingestellt. Jede Person bekommt nur, was sie selbst oder alle betrifft. Die Nachricht kann bis zu etwa 15 Minuten später ankommen.</p><p>${body}</p>${btn?`<div class="acts" style="justify-content:flex-start">${btn}</div>`:''}<p class="mut" id="pmsg" role="status"></p></div>`}
+function pushPaint(msg){const s=$('#psect');if(!s)return;s.outerHTML=pushSect();if(msg)$('#pmsg').textContent=msg}
+async function pushSave(token){const k=me();await store.merge('push',devId(),{person:k,token,uid:store.user.uid,geraet:devName(),ts:Date.now()})}
+// Wichtig fürs iPhone: Die Erlaubnis muss direkt beim Antippen angefragt werden, also vor jedem await.
+async function pushOn(){const m=$('#pmsg');if(!me()){m.textContent='Der Planer weiß noch nicht, wer du bist. Trag oben bei deiner Person deine Google-Adresse ein, speichere und öffne „Familie“ noch einmal.';return}
+  let perm;try{perm=await Notification.requestPermission()}catch(_){perm=Notification.permission}
+  if(perm!=='granted'){pushPaint(perm==='denied'?'':'Ohne deine Erlaubnis geht es nicht. Tippe noch einmal und wähle „Erlauben“.');return}
+  m.textContent='Wird eingeschaltet …';
+  try{const token=await store.pushToken(await swReg());await pushSave(token);ls(PUSH_KEY,'an');pushPaint('Eingeschaltet. Tippe auf „Probe-Nachricht schicken“, um es auszuprobieren.')}
+  catch(err){console.error(err);m.textContent='Das hat nicht geklappt: '+(err&&err.message||err)}}
+async function pushOff(){ls(PUSH_KEY,'aus');try{await store.del('push',devId())}catch(_){}try{await store.pushDelete()}catch(_){}}
+async function pushProbe(){const m=$('#pmsg');try{const r=await swReg();await r.showNotification('Familienplaner',{body:'So sieht eine Nachricht aus. Eine Probe über den Server folgt in den nächsten 15 Minuten.',icon:'icons/icon-192.png',tag:'probe-lokal'});
+  await store.merge('push',devId(),{probe:Date.now()});m.textContent='Eine Nachricht sollte gleich erscheinen. Die zweite kommt in den nächsten 15 Minuten über den Server. Wenn auch sie ankommt, ist alles eingerichtet.'}
+  catch(err){console.error(err);m.textContent='Das hat nicht geklappt: '+(err&&err.message||err)}}
+// Beim Start: Token und Person auffrischen (Firebase tauscht Tokens gelegentlich aus).
+// Auch wenn sich die Person dieses Geräts ändert („Nicht …?“ oder neue Google-Adresse), wird neu gespeichert.
+let pushSyncedFor='';
+function pushSync(){const k=me();if(!pushOk()||!pushIsOn()||!k||k===pushSyncedFor||!loaded.has('familie'))return;pushSyncedFor=k;
+  swReg().then(r=>store.pushToken(r)).then(pushSave).catch(err=>{pushSyncedFor='';console.warn('Push auffrischen',err)})}
 
 /* ---------- Mein Tag: beim Öffnen die heutigen Termine und fälligen Erinnerungen ---------- */
 // Jedes Google-Konto wird einmal einer Person zugeordnet. Die Zuordnung liegt in Firestore unter
@@ -346,7 +389,7 @@ const userMail=()=>store&&store.mode==='firebase'&&store.user&&store.user.email?
 function me(){const u=userMail(),pm=u&&pers().find(p=>mailsOf(p).includes(u));if(pm)return pm.k;
   const id=kontoId(),d=id&&get('familie',id),k=id?d&&d.person:ls(ME_KEY);return k&&pOf(k)?k:''}
 // Mit Anmeldung: Die Adresse wird bei der gewählten Person eingetragen (und bei allen anderen entfernt).
-function setMe(k){const raw=store&&store.user&&store.user.email,u=userMail();if(!u){ls(ME_KEY,k);return}
+function setMe(k){setTimeout(pushSync,0);const raw=store&&store.user&&store.user.email,u=userMail();if(!u){ls(ME_KEY,k);return}
   const list=pers().map(p=>{const own=String(p.mail||'').split(/[\s,;]+/).filter(x=>x&&normMail(x)!==u);if(p.k===k)own.push(raw);return{...p,mail:own.join(', ')}});
   put('familie',{id:'personen',list});
   // Zusätzlich eigenes Dokument pro Konto: Falls zwei gleichzeitig wählen und sich die Personenliste gegenseitig überschreibt, bleibt die Zuordnung erhalten.
@@ -714,7 +757,7 @@ addEventListener('hashchange',popClose);
 /* ---------- Start ---------- */
 route();
 // Ohne Anmeldung meldet store.js erst leere Listen und dann 'login', das leert loaded wieder.
-createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();sharedCheck();hiCheck()},(st,e)=>{
+createStore((c,list)=>{S[c]=list.map(x=>pend[c+'/'+x.id]?(get(c,x.id)||x):x);loaded.add(c);render();sharedCheck();hiCheck();pushSync()},(st,e)=>{
   state=st;if(st==='login'||st==='denied'){loaded.clear();hiDone=false;hiClose()}
   if(st==='ok')status(store?store.label:'Gespeichert');
   else if(st==='login')status('Bitte anmelden');

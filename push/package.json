@@ -1,0 +1,13 @@
+{
+  "name": "familienplaner-push",
+  "private": true,
+  "type": "module",
+  "description": "Verschickt fällige Erinnerungen und Termine des Familienplaners als Push-Nachricht",
+  "scripts": {
+    "senden": "node send.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}
