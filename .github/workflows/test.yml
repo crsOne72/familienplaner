@@ -1,0 +1,30 @@
+# Kurztest: startet den Planer mit Beispieldaten in Chromium, öffnet alle Bereiche und Dialoge
+# und prüft ein paar Abläufe mit Speichern. Läuft bei jedem Pull Request und bei Änderungen auf main.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ['push/**', '**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node smoke.mjs
