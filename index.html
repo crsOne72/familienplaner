@@ -19,14 +19,15 @@
 </head>
 <body>
 <div class="shell">
-<aside class="side">
+<header class="side">
   <div class="brand"><h1>Familienplaner</h1><small id="st">Lade …</small></div>
   <nav id="nav" aria-label="Bereiche"></nav>
   <button class="btn g s fam" id="fam" type="button">Familie</button>
-</aside>
+  <button class="neu" id="neu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pop">+ Neu</button>
+</header>
 <main id="main"><p class="mut">Der Planer wird geladen …</p></main>
 </div>
-<!-- Handy: Leiste unten und Plus-Knopf (unter 900 px Breite) -->
+<!-- Handy: Leiste unten und Plus-Knopf (unter 900 px Breite); am Computer öffnet „+ Neu“ oben dasselbe Menü -->
 <nav class="bnav" id="bnav" aria-label="Schnellzugriff"></nav>
 <button class="fab" id="fab" type="button" aria-label="Neu anlegen" aria-expanded="false" aria-controls="pop">+</button>
 <div class="pop" id="pop" hidden></div>

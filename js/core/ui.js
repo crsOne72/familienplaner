@@ -3,10 +3,11 @@
 import { monday, now, today } from './util.js';
 
 export const ui = {
-  tab: 'uebersicht', // offener Bereich (#…)
+  tab: 'woche', // offener Bereich (#…)
   flt: 'alle', // Personenfilter: 'alle' oder Personen-Kürzel
   sel: today(), // gewählter Tag (JJJJ-MM-TT)
-  wk: monday(now), // Montag der angezeigten Woche (Essensplan)
+  wk: monday(now), // Montag der angezeigten Woche (Wochentafel, Essensplan)
+  wkMode: 'tag', // Wochentafel auf dem Handy: 'tag' oder 'liste'
   calM: new Date(now.getFullYear(), now.getMonth(), 1), // angezeigter Monat im Kalender
   calV: 'monat', // Kalender: 'monat' oder 'jahr'
   yr: now.getFullYear(), // Jahresansicht

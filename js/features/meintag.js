@@ -99,7 +99,7 @@ function hiShow() {
     'tag'
   );
 }
-// „Mein Tag“ später noch einmal öffnen (Knopf in der Übersicht)
+// „Mein Tag“ später noch einmal öffnen (Knopf in der Woche)
 export function hiReset() {
   hiDone = false;
   hiClose();

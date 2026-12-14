@@ -349,7 +349,7 @@ export function vUrlaub() {
   ${timeline()}<div class="split tsplit" style="margin-top:20px"><div><h3>Reisen</h3><div class="trips">${fut.length ? fut.map(it).join('') : '<p class="empty">Noch keine Reise geplant.</p>'}</div>${past.length ? `<details style="margin-top:10px"><summary>Vergangene Reisen (${past.length})</summary><div class="trips">${past.map(it).join('')}</div></details>` : ''}</div>${tripDetail(get('urlaub', ui.trip))}</div>
   <div style="margin-top:20px">${auSection()}</div>`;
 }
-function auForm(a, pre) {
+export function auForm(a, pre) {
   const n = !a;
   a = a || {
     wer: ui.flt !== 'alle' ? ui.flt : pers()[0].k,
@@ -389,7 +389,7 @@ function auForm(a, pre) {
     n ? null : () => del('arbeitsurlaub', a.id)
   );
 }
-function tripNew() {
+export function tripNew() {
   const a = ui.sel > today() ? ui.sel : ds(addD(new Date(), 30));
   const u = {
     id: uid(),

@@ -19,7 +19,7 @@ export function backupNote() {
   if (age !== null && age < BK_TAGE) return '';
   return `<div class="note bk"><span>${age === null ? 'Es wurde noch keine Sicherung heruntergeladen.' : `Die letzte Sicherung ist ${age} Tage alt${b.von ? ' (' + esc(b.von) + ')' : ''}.`} Eine Sicherungsdatei schützt eure Einträge, falls aus Versehen etwas gelöscht wird.</span><button class="btn s" data-act="backup">Sicherung herunterladen</button></div>`;
 }
-export function famForm() {
+function famForm() {
   const l = pers();
   modal(
     'Familie',
@@ -93,6 +93,7 @@ async function importData(file) {
 }
 export function initFamilie() {
   actions({
+    fam: () => famForm(),
     backup: () => {
       exportData();
       render();

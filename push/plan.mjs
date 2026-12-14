@@ -65,7 +65,7 @@ export function faellig({ termine = [], erinnerungen = [] }, now = Date.now()) {
         personen: wer(e.wer),
         titel: e.titel,
         text: [wann, e.ort].filter(Boolean).join(' · '),
-        ziel: '#kalender'
+        ziel: '#monat'
       });
     }
   }
@@ -80,7 +80,7 @@ export function faellig({ termine = [], erinnerungen = [] }, now = Date.now()) {
       personen: wer(r.wer),
       titel: 'Erinnerung',
       text: r.text,
-      ziel: '#merkzettel'
+      ziel: '#erinnerungen'
     });
   }
   return out;

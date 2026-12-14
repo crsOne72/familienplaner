@@ -1,13 +1,15 @@
-// Navigation: Bereiche, Neuzeichnen, Adresse (#bereich), Handy-Leiste unten, Plus-Knopf und „Mehr“.
-import { famForm } from '../features/familie.js';
+// Navigation: Bereiche, Neuzeichnen, Adresse (#bereich), Handy-Leiste unten und Plus-Menü.
+
+// Bereiche: [Adresse, Name, Gruppe]. Gruppe 1 = Hauptbereiche (Handy: untere Leiste), 2 = weitere (Handy: unter „Mehr“).
 import { ukForm } from '../features/unterkuenfte.js';
 import { vEinkauf } from '../views/einkauf.js';
-import { vEssen } from '../views/essen.js';
+import { mealForm, vEssen } from '../views/essen.js';
 import { vKalender } from '../views/kalender.js';
 import { vKontakte } from '../views/kontakte.js';
-import { noteForm, remForm, vMerk } from '../views/merkzettel.js';
-import { vUeb } from '../views/uebersicht.js';
-import { tlFix, vUrlaub } from '../views/urlaub.js';
+import { vMehr } from '../views/mehr.js';
+import { noteForm, remForm, vErinnerungen, vNotizen } from '../views/merkzettel.js';
+import { auForm, tlFix, tripNew, vUrlaub } from '../views/urlaub.js';
+import { vWoche } from '../views/woche.js';
 import { app, status } from './data.js';
 import { actions } from './events.js';
 import { evForm } from './termine.js';
@@ -15,14 +17,17 @@ import { ui } from './ui.js';
 import { $, esc, today } from './util.js';
 
 const TABS = [
-  ['uebersicht', 'Übersicht'],
-  ['kalender', 'Kalender'],
-  ['urlaub', 'Urlaub'],
-  ['essen', 'Essensplan'],
-  ['einkauf', 'Einkauf'],
-  ['merkzettel', 'Erinnerungen & Notizen'],
-  ['kontakte', 'Kontakte']
+  ['woche', 'Woche', 1],
+  ['monat', 'Monat', 1],
+  ['urlaub', 'Urlaub', 1],
+  ['essen', 'Essen', 2],
+  ['einkauf', 'Einkauf', 2],
+  ['erinnerungen', 'Erinnerungen', 2],
+  ['notizen', 'Notizen', 2],
+  ['kontakte', 'Kontakte', 2]
 ];
+// Frühere Adressen (Lesezeichen, Push-Nachrichten) führen weiter zum passenden Bereich.
+const ALIAS = { uebersicht: 'woche', kalender: 'monat', termine: 'monat', merkzettel: 'erinnerungen' };
 function vLogin() {
   const u = app.store && app.store.user;
   if (app.state === 'denied')
@@ -30,18 +35,20 @@ function vLogin() {
   return `<section class="card login"><h2>Familienplaner</h2><p>Melde dich mit deinem Google-Konto an. Danach siehst du alle Termine, Listen und Pläne der Familie.</p><button class="btn" data-act="login">Mit Google anmelden</button></section>`;
 }
 const V = {
-  uebersicht: vUeb,
-  kalender: vKalender,
+  woche: vWoche,
+  monat: vKalender,
   urlaub: vUrlaub,
   essen: vEssen,
   einkauf: vEinkauf,
-  merkzettel: vMerk,
-  kontakte: vKontakte
+  erinnerungen: vErinnerungen,
+  notizen: vNotizen,
+  kontakte: vKontakte,
+  mehr: vMehr
 };
 export function render() {
   $('#nav').innerHTML = TABS.map(
-    ([k, l]) =>
-      `<a href="#${k}" class="${k === ui.tab ? 'on' : ''}" ${k === ui.tab ? 'aria-current="page"' : ''}>${l}</a>`
+    ([k, l, gr], i) =>
+      `${gr === 2 && TABS[i - 1][2] === 1 ? '<span class="nsep" aria-hidden="true"></span>' : ''}<a href="#${k}" class="${k === ui.tab ? 'on' : ''}" ${k === ui.tab ? 'aria-current="page"' : ''}>${l}</a>`
   ).join('');
   const m = $('#main'),
     a = document.activeElement;
@@ -62,8 +69,8 @@ export function render() {
 }
 export function route() {
   let h = location.hash.slice(1);
-  if (h === 'termine') h = 'kalender';
-  ui.tab = V[h] ? h : 'uebersicht';
+  h = ALIAS[h] || h;
+  ui.tab = V[h] ? h : 'woche';
   render();
   bnav();
   window.scrollTo(0, 0);
@@ -77,36 +84,36 @@ export const go = h => {
   else location.hash = h;
 };
 
-const BNAV = [
-  ['uebersicht', 'Heute'],
-  ['kalender', 'Kalender'],
-  ['essen', 'Essen'],
-  ['einkauf', 'Einkauf']
-];
-const MEHR = [
-  ['urlaub', 'Urlaub'],
-  ['merkzettel', 'Erinnerungen & Notizen'],
-  ['kontakte', 'Kontakte']
-];
+// Handy: untere Leiste mit den Hauptbereichen und „Mehr“
 function bnav() {
-  const more = MEHR.some(([k]) => k === ui.tab);
+  const more = !TABS.some(([k, , gr]) => k === ui.tab && gr === 1);
   $('#bnav').innerHTML =
-    BNAV.map(
-      ([k, l]) =>
-        `<a href="#${k}" class="${k === ui.tab ? 'on' : ''}" ${k === ui.tab ? 'aria-current="page"' : ''}><span>${l}</span></a>`
-    ).join('') +
-    `<button type="button" data-pop="mehr" class="${more ? 'on' : ''}" aria-expanded="false"><span>${more ? esc((MEHR.find(([k]) => k === ui.tab) || [])[1] || 'Mehr').split(' ')[0] : 'Mehr'}</span></button>`;
+    TABS.filter(([, , gr]) => gr === 1)
+      .map(
+        ([k, l]) =>
+          `<a href="#${k}" class="${k === ui.tab ? 'on' : ''}" ${k === ui.tab ? 'aria-current="page"' : ''}><span>${l}</span></a>`
+      )
+      .join('') +
+    `<a href="#mehr" class="${more ? 'on' : ''}" ${ui.tab === 'mehr' ? 'aria-current="page"' : ''}><span>Mehr</span></a>`;
 }
-function popOpen(kind) {
+// Plus: Menü „Neu anlegen“ (Handy: runder Knopf unten, Computer: „+ Neu“ oben)
+const NEU = [
+  ['ev', 'Termin'],
+  ['meal', 'Mittagessen'],
+  ['shop', 'Artikel auf den Einkaufszettel'],
+  ['rem', 'Erinnerung'],
+  ['note', 'Notiz'],
+  ['trip', 'Reise planen'],
+  ['au', 'Urlaub beim Arbeitgeber'],
+  ['uk', 'Unterkunft merken']
+];
+function popOpen(btn) {
   const p = $('#pop');
-  p.innerHTML =
-    kind === 'neu'
-      ? `<b>Neu anlegen</b><button data-new="ev">Termin</button><button data-new="shop">Artikel auf den Einkaufszettel</button><button data-new="rem">Erinnerung</button><button data-new="note">Notiz</button><button data-new="uk">Unterkunft merken</button>`
-      : `<b>Mehr</b>${MEHR.map(([k, l]) => `<a href="#${k}" class="${k === ui.tab ? 'on' : ''}">${l}</a>`).join('')}<button data-new="fam">Familie & Sicherung</button>`;
-  p.className = 'pop ' + kind;
+  p.innerHTML = `<b>Neu anlegen</b>${NEU.map(([k, l]) => `<button type="button" data-new="${k}">${l}</button>`).join('')}`;
+  p.className = 'pop neu' + (btn.id === 'neu' ? ' top' : '');
   p.hidden = false;
-  $('#fab').setAttribute('aria-expanded', kind === 'neu');
-  const f = p.querySelector('a,button');
+  btn.setAttribute('aria-expanded', 'true');
+  const f = p.querySelector('button');
   f && f.focus();
 }
 function popClose() {
@@ -114,12 +121,13 @@ function popClose() {
   if (p.hidden) return;
   p.hidden = true;
   $('#fab').setAttribute('aria-expanded', 'false');
+  $('#neu').setAttribute('aria-expanded', 'false');
 }
 export function initNav() {
   actions({
     login: () => app.store && app.store.login && app.store.login().catch(() => status('Anmeldung abgebrochen')),
     logout: () => app.store && app.store.logout && app.store.logout(),
-    // Personenfilter (Kalender, Übersicht)
+    // Personenfilter (Woche, Monat)
     flt: (b, id, k) => {
       ui.flt = k;
       render();
@@ -144,29 +152,24 @@ export function initNav() {
       if (ui.tab === 'urlaub') render();
     }, 200);
   });
-  $('#fab').addEventListener('click', e => {
-    e.stopPropagation();
-    const p = $('#pop');
-    if (!p.hidden && p.classList.contains('neu')) popClose();
-    else popOpen('neu');
-  });
-  $('#bnav').addEventListener('click', e => {
-    const b = e.target.closest('[data-pop]');
-    if (!b) return;
-    e.stopPropagation();
-    const p = $('#pop');
-    if (!p.hidden && p.classList.contains('mehr')) popClose();
-    else popOpen('mehr');
-  });
+  for (const id of ['#fab', '#neu'])
+    $(id).addEventListener('click', e => {
+      e.stopPropagation();
+      if ($('#pop').hidden) popOpen(e.currentTarget);
+      else popClose();
+    });
   $('#pop').addEventListener('click', e => {
-    const b = e.target.closest('[data-new],a');
+    const b = e.target.closest('[data-new]');
     if (!b) return;
     popClose();
-    const n = b.dataset.new;
-    if (n === 'ev') evForm(null, ui.tab === 'kalender' ? ui.sel : today());
+    const n = b.dataset.new,
+      day = ui.tab === 'woche' || ui.tab === 'monat' ? ui.sel : today();
+    if (n === 'ev') evForm(null, day);
+    else if (n === 'meal') mealForm(day);
     else if (n === 'rem') remForm();
     else if (n === 'note') noteForm();
-    else if (n === 'fam') famForm();
+    else if (n === 'trip') tripNew();
+    else if (n === 'au') auForm(null, { von: day, bis: day });
     else if (n === 'uk') ukForm(null);
     else if (n === 'shop') {
       go('einkauf');
@@ -183,6 +186,4 @@ export function initNav() {
     if (e.key === 'Escape') popClose();
   });
   addEventListener('hashchange', popClose);
-
-  /* ---------- Start ---------- */
 }
