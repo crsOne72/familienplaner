@@ -1,0 +1,49 @@
+{
+  "termine": [
+    {"id":"t1","titel":"Zahnarzt","datum":"2026-12-14","zeit":"09:30","ende":"10:00","wer":["christian"],"ort":"Praxis Dr. Berg","wdh":"keine","push":"60"},
+    {"id":"t2","titel":"Weihnachtsessen bei Oma","datum":"2026-12-16","zeit":"18:00","wer":["christian","frau","tochter"],"wdh":"keine"},
+    {"id":"t3","titel":"Sport","datum":"2026-12-01","zeit":"19:00","wer":["frau"],"wdh":"woche"},
+    {"id":"t4","titel":"Geburtstag Tante Ute","datum":"1960-12-18","ganz":true,"wer":[],"wdh":"jahr"},
+    {"id":"t5","titel":"Messe","datum":"2026-12-15","bis":"2026-12-17","ganz":true,"wer":["tochter"],"wdh":"keine"}
+  ],
+  "essen": [
+    {"id":"2026-W51","woche":"2026-W51","tage":{"0":{"gericht":"Linsensuppe","zutaten":"Linsen, Möhren, Lauch"},"1":{"gericht":"Spaghetti","zutaten":"Nudeln, Tomaten"},"3":{"gericht":"Fisch mit Reis","zutaten":"Lachs, Reis"}}},
+    {"id":"2026-W50","woche":"2026-W50","tage":{"4":{"gericht":"Pizza","zutaten":"Mehl, Hefe, Käse"}}}
+  ],
+  "einkauf": [
+    {"id":"e1","text":"Milch","erledigt":false,"ts":1},
+    {"id":"e2","text":"Brot","erledigt":false,"ts":2},
+    {"id":"e3","text":"Äpfel","erledigt":true,"ts":3}
+  ],
+  "erinnerungen": [
+    {"id":"r1","text":"Kfz-Versicherung kündigen","faellig":"2026-12-14","wer":"christian","erledigt":false},
+    {"id":"r2","text":"Geschenke einpacken","faellig":"2026-12-19","wer":"","erledigt":false},
+    {"id":"r3","text":"Altpapier","faellig":"2026-12-10","wer":"frau","erledigt":false},
+    {"id":"r4","text":"Steuer","faellig":"2026-11-01","wer":"","erledigt":true}
+  ],
+  "notizen": [
+    {"id":"n1","titel":"WLAN","text":"Netz: Familie\nPasswort steht auf dem Router","angeheftet":true,"ts":5},
+    {"id":"n2","titel":"Müllabfuhr","text":"Gelbe Tonne: Dienstag","angeheftet":false,"ts":4}
+  ],
+  "kontakte": [
+    {"id":"k1","name":"Hausarzt Dr. Berg","kat":"Ärzte & Gesundheit","tel":"0211 123456","mail":"praxis@example.org","adr":"Hauptstr. 1\n40210 Düsseldorf"},
+    {"id":"k2","name":"Notruf","kat":"Notfall","tel":"112"}
+  ],
+  "urlaub": [
+    {"id":"u1","titel":"Ostsee","ziel":"Zingst","von":"2027-03-22","bis":"2027-04-03","teilnehmer":["christian","frau","tochter"],"farbe":"#0b6e7f","notizen":"Strandkorb mieten","packliste":[{"text":"Sonnencreme","person":"","erledigt":true},{"text":"Ladekabel","person":"christian","erledigt":false}],"aufgaben":[{"text":"Unterkunft buchen","faellig":"2027-01-15","person":"","erledigt":false}],"budget":{"posten":[{"text":"Unterkunft","geplant":1240,"ist":400},{"text":"Anreise","geplant":200,"ist":""}]}},
+    {"id":"u2","titel":"Sommer","ziel":"","von":"2027-07-19","bis":"2027-08-02","teilnehmer":["christian","frau"],"farbe":"#e2542f","packliste":[],"aufgaben":[],"budget":{"posten":[]}}
+  ],
+  "arbeitsurlaub": [
+    {"id":"a1","wer":"christian","von":"2027-03-22","bis":"2027-04-02","status":"genehmigt","beantragtAm":"2026-11-20","genehmigtAm":"2026-11-25"},
+    {"id":"a2","wer":"christian","von":"2027-07-19","bis":"2027-07-30","status":"beantragt","beantragtAm":"2026-12-01"},
+    {"id":"a3","wer":"tochter","von":"2026-12-21","bis":"2026-12-23","status":"geplant"}
+  ],
+  "familie": [
+    {"id":"personen","list":[{"k":"christian","name":"Christian","col":"#2f6fdd","anspruch":30},{"k":"frau","name":"Anna","col":"#12a594","ferienfrei":true},{"k":"tochter","name":"Lena","col":"#8a5cf0","anspruch":28}]},
+    {"id":"sicherung","am":"2026-12-10T10:00:00.000Z","von":"Christian"}
+  ],
+  "unterkuenfte": [
+    {"id":"x1","reise":"u1","url":"https://www.booking.com/hotel/de/duenenblick.html","titel":"Ferienhaus Dünenblick","plattform":"Booking.com","status":"gebucht","stimmen":{"christian":1,"frau":1},"kommentare":{"c1":{"wer":"frau","text":"Sieht toll aus","ts":1765000000000}},"buchung":{"ein":"2027-03-22","einZeit":"16:00","aus":"2027-04-03","ausZeit":"10:00","adresse":"Strandweg 5, Zingst","nr":"4711","preis":1240,"bezahlt":"anzahlung","storno":"2027-03-01","rest":"2027-03-01"}},
+    {"id":"x2","reise":"u1","url":"https://www.airbnb.de/rooms/123","titel":"Wohnung am Hafen","ort":"Zingst","plattform":"Airbnb","status":"idee","preis":95,"preisArt":"nacht","anreise":"2027-03-22","abreise":"2027-04-03","stimmen":{"tochter":-1},"von":"christian","ts":1765000000000}
+  ]
+}

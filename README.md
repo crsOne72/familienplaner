@@ -7,16 +7,31 @@ Der Planer ist reines HTML, CSS und JavaScript ohne Build-Schritt. Er läuft dir
 ## Aufbau
 
 ```
-index.html          Seite und Grundgerüst
-css/style.css       Design "Karoheft"
-js/app.js           Ansichten und Bedienung
-js/store.js         Speicher: lokal im Browser oder Firebase
-js/config.js        Deine Einstellungen (Firebase-Zugang, Familienname)
-firestore.rules     Wer auf die Daten zugreifen darf
-favicon.svg         Symbol im Browser-Tab
-sw.js               Offline-Speicher und Anzeige der Push-Nachrichten
-push/               Versand der Push-Nachrichten (läuft auf GitHub, nicht im Browser)
-.github/workflows/push.yml   Startet den Versand alle 15 Minuten
+index.html                 Seite und Grundgerüst
+css/style.css              Design „Ruhig und luftig“ (Schwarz, Weiß, Orange)
+js/app.js                  Einstieg: lädt die Module und startet den Speicher
+js/core/                   Grundlagen, von allen Bereichen genutzt
+  util.js                  Datum, Formatierung, HTML-Schutz
+  kalender.js              Schulferien und Feiertage NRW, Arbeitstage
+  data.js                  Daten im Speicher der Seite, Schreiben über store.js
+  ui.js                    Anzeige-Zustand (offener Bereich, Woche, Filter …)
+  personen.js              Familienmitglieder, Farben, „Wer bin ich?“
+  termine.js               Termine, Reisen und Urlaub je Tag; Dialog „Termin“
+  dialog.js                Dialogfenster und Formular-Bausteine
+  events.js                Klick-Aktionen und Eingabezeilen (Anmeldung je Modul)
+  nav.js                   Navigation, Handy-Leiste, Plus-Knopf
+js/views/                  ein Modul pro Bereich (Übersicht, Kalender, Urlaub, Essen, Einkauf, Merkzettel, Kontakte)
+js/features/               größere Funktionen: Unterkünfte, Push, „Mein Tag“, Familie & Sicherung
+js/store.js                Speicher: lokal im Browser oder Firebase
+js/config.js               Deine Einstellungen (Firebase-Zugang, Familienname)
+js/icons.js                Handgezeichnete Symbole an Knöpfen und Menü
+js/update.js               Lädt die installierte App neu, wenn eine neue Fassung online ist
+js/dateien.js              Liste aller Dateien (für Offline-Speicher und Update)
+sw.js                      Offline-Speicher und Anzeige der Push-Nachrichten
+firestore.rules            Wer auf die Daten zugreifen darf
+push/                      Versand der Push-Nachrichten (läuft auf GitHub, nicht im Browser)
+tests/                     Kurztest mit Beispieldaten
+.github/workflows/         push.yml: Push-Versand alle 15 Minuten · test.yml: Kurztest bei jedem Pull Request
 ```
 
 Solange in `js/config.js` kein Firebase-Zugang eingetragen ist, speichert der Planer nur im Browser des jeweiligen Geräts. So kannst du ihn sofort ausprobieren.
@@ -101,7 +116,13 @@ Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder 
 
 ## Weiterentwickeln
 
-- **Schulferien** stehen in `js/app.js` in der Liste `FERIEN` (Quelle: [Ferienordnung des Schulministeriums NRW](https://www.schulministerium.nrw/service/ferienordnung-fuer-nrw-bis-2029-30)). Hinterlegt sind sie bis Ostern 2028. Weitere Jahre einfach ergänzen.
+Kein Build-Schritt, keine Bibliotheken im Browser außer Firebase: Die Dateien unter `js/` sind normale JavaScript-Module und laufen so, wie sie im Repository liegen.
+
+- **Neuer Bereich:** Modul unter `js/views/` anlegen, das eine Funktion `vName()` (liefert das HTML) und `initName()` (meldet Klick-Aktionen mit `actions({...})` an) exportiert. Den Bereich in `js/core/nav.js` eintragen, `initName()` in `js/app.js` aufrufen und die Datei in `js/dateien.js` ergänzen.
+- **Knöpfe:** `<button data-act="name" data-id="…" data-k="…">` im HTML, die Aktion dazu im selben Modul mit `actions({ name: (knopf, id, k) => … })`. Eingabezeilen: `<form class="add" data-form="name">` mit Feld `name="t"` und `forms({ name: (form, text, daten) => … })`.
+- **Daten:** `S.sammlung` lesen, mit `put('sammlung', objekt)` und `del('sammlung', id)` ändern (`js/core/data.js`). Neue Sammlungen in `COLS` in `js/store.js` eintragen. Bestehende Felder nicht umbenennen, nur neue ergänzen, damit gespeicherte Daten gültig bleiben.
+- **Testen:** Im Ordner `tests` einmal `npm ci` und `npx playwright install chromium`, dann `node smoke.mjs`. Der Test öffnet alle Bereiche und Dialoge mit Beispieldaten (`tests/fixture.json`) auf Computer- und Handybreite und meldet JavaScript-Fehler. Mit `--save ORDNER` und später `--compare ORDNER` lässt sich prüfen, ob ein Umbau die Anzeige verändert hat.
+- **Schulferien** stehen in `js/core/kalender.js` in der Liste `FERIEN` (Quelle: [Ferienordnung des Schulministeriums NRW](https://www.schulministerium.nrw/service/ferienordnung-fuer-nrw-bis-2029-30)). Hinterlegt sind sie bis Ostern 2028. Weitere Jahre einfach ergänzen.
 - **Feiertage NRW** werden automatisch berechnet (Funktion `hols`).
 - **Farben und Schriften** stehen oben in `css/style.css` als Variablen.
 - **Datenmodell** (Sammlungen in Firestore unter `planer/<familie>/…`):
