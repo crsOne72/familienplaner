@@ -1,4 +1,4 @@
-// Bereich Kalender: Monatsraster mit Tagesliste und Jahresansicht mit Ferien und Feiertagen.
+// Bereich Monat (Kalender): Monatsraster mit Tagesliste und Jahresansicht mit Ferien und Feiertagen.
 import { actions } from '../core/events.js';
 import { FERIEN, ferOn, ferRow, holOn, hols } from '../core/kalender.js';
 import { go, render } from '../core/nav.js';
@@ -8,7 +8,7 @@ import { ui } from '../core/ui.js';
 import { MON, WD, addD, col, ds, esc, fmt, fmtK, fmtL, now, pd, today } from '../core/util.js';
 import { ukDay, ukHtml, ukLabs } from '../features/unterkuenfte.js';
 
-export function monthGrid(m, mini) {
+function monthGrid(m) {
   const y = m.getFullYear(),
     mo = m.getMonth(),
     t = today(),
@@ -41,14 +41,14 @@ export function monthGrid(m, mini) {
           `<span class="lab" style="--c:${evCol(e)}">${e.zeit && !e.ganz ? esc(e.zeit) + ' ' : ''}${esc(e.titel)}</span>`
       )
     ];
-    c += `<button type="button" class="day${x.getDay() === 0 ? ' sun' : ''}${x.getMonth() !== mo ? ' out' : ''}${d === t ? ' today' : ''}${d === ui.sel && !mini ? ' sel' : ''}${f ? ' fer' : ''}${h ? ' hol' : ''}" data-act="${mini ? 'dayGo' : 'day'}" data-d="${d}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u => `<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a => `<i class="rb${a.status === 'genehmigt' ? '' : ' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${ev
+    c += `<button type="button" class="day${x.getDay() === 0 ? ' sun' : ''}${x.getMonth() !== mo ? ' out' : ''}${d === t ? ' today' : ''}${d === ui.sel ? ' sel' : ''}${f ? ' fer' : ''}${h ? ' hol' : ''}" data-act="day" data-d="${d}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u => `<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a => `<i class="rb${a.status === 'genehmigt' ? '' : ' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${ev
       .slice(0, 5)
       .map(e => `<i style="--c:${evCol(e)}"></i>`)
       .join(
         ''
       )}</span><span class="labs">${labs.slice(0, 4).join('')}${labs.length > 4 ? `<span class="mut">+${labs.length - 4}</span>` : ''}</span></button>`;
   }
-  return `<div class="cal${mini ? ' mini' : ''}">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => `<b>${w}</b>`).join('')}${c}</div>`;
+  return `<div class="cal">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => `<b>${w}</b>`).join('')}${c}</div>`;
 }
 const legend = () =>
   `<div class="legend"><button class="btn g s" data-act="flt" data-k="alle" aria-pressed="${ui.flt === 'alle'}">Alle</button>${pers()
@@ -68,7 +68,7 @@ export function vKalender() {
     tr = tripOn(ui.sel),
     au = auOn(ui.sel);
   return `<div class="bar"><button class="ib" data-act="mon" data-n="-1" aria-label="Voriger Monat">‹</button><h2 style="margin:0">${MON[ui.calM.getMonth()]} ${ui.calM.getFullYear()}</h2><button class="ib" data-act="mon" data-n="1" aria-label="Nächster Monat">›</button><button class="btn g s" data-act="mon" data-n="0">Heute</button>${tg}<span class="sp"></span><button class="btn" data-act="newEv" data-d="${ui.sel}">+ Termin</button></div>${legend()}
-  <div class="split">${monthGrid(ui.calM)}<section class="card"><h3>${esc(fmtL(ui.sel))}</h3>${dayInfo(ui.sel)}<div class="list">${tr.map(tripHtml).join('')}${ukDay(ui.sel).map(ukHtml).join('')}${au.map(auHtml).join('')}${l.length ? l.map(evHtml).join('') : '<p class="empty">Keine Termine an diesem Tag.</p>'}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-act="newEv" data-d="${ui.sel}">+ Termin</button><button class="btn g s" data-act="auNew" data-d="${ui.sel}">+ Urlaub beim Arbeitgeber</button></p></section></div>`;
+  <div class="split">${monthGrid(ui.calM)}<section class="card"><h3>${esc(fmtL(ui.sel))}</h3>${dayInfo(ui.sel)}<div class="list">${tr.map(tripHtml).join('')}${ukDay(ui.sel).map(ukHtml).join('')}${au.map(auHtml).join('')}${l.length ? l.map(evHtml).join('') : '<p class="empty">Keine Termine an diesem Tag.</p>'}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-act="newEv" data-d="${ui.sel}">+ Termin</button><button class="btn g s" data-act="auNew" data-d="${ui.sel}">+ Urlaub beim Arbeitgeber</button><button class="btn g s" data-act="wkShow" data-d="${ui.sel}">In der Woche zeigen</button></p></section></div>`;
 }
 function vJahr(tg) {
   const t = today();
@@ -113,7 +113,6 @@ export function initKalender() {
         ui.calM = new Date(x.getFullYear(), x.getMonth(), 1);
       render();
     },
-    dayGo: b => openDay(b.dataset.d),
     dayM: b => openDay(b.dataset.d),
     mon: b => {
       const n = +b.dataset.n;
@@ -134,11 +133,11 @@ export function initKalender() {
     }
   });
 }
-// Tag im Monatskalender öffnen (aus Übersicht und Jahresansicht)
+// Tag im Monatskalender öffnen (aus der Jahresansicht)
 function openDay(d) {
   ui.sel = d;
   const x = pd(ui.sel);
   ui.calM = new Date(x.getFullYear(), x.getMonth(), 1);
   ui.calV = 'monat';
-  go('kalender');
+  go('monat');
 }

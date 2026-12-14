@@ -68,7 +68,7 @@ for (const msg of faellig({ termine, erinnerungen })) {
 for (const g of aktiv.filter(g => g.probe && !(g.probeGesendet >= g.probe))) {
   console.log(`Probe an Gerät ${g.id}`);
   try {
-    const r = await senden([g], { key: 'probe-' + g.id, titel: 'Familienplaner', text: 'Probe angekommen. Push-Nachrichten funktionieren auf diesem Gerät.', ziel: '#uebersicht' });
+    const r = await senden([g], { key: 'probe-' + g.id, titel: 'Familienplaner', text: 'Probe angekommen. Push-Nachrichten funktionieren auf diesem Gerät.', ziel: '#woche' });
     if (!TROCKEN && r.ok) await col('push').doc(g.id).set({ probeGesendet: Date.now() }, { merge: true });
     n += r.ok;
   } catch (e) { console.log('  Probe fehlgeschlagen:', e.message); }

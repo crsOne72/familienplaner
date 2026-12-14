@@ -202,7 +202,7 @@ const koms = x =>
     .map(([id, c]) => ({ ...c, id }))
     .sort((a, b) => (a.ts || 0) - (b.ts || 0));
 const ukPlat = x => (x.url && PLAT.some(([r]) => r.test(hostOf(x.url))) ? platOf(x.url) : '') || x.plattform || '';
-const ukName = x =>
+export const ukName = x =>
   (x.titel && !INVITE.test(x.titel) ? x.titel : '') ||
   x.ort ||
   (ukPlat(x) ? 'Unterkunft bei ' + ukPlat(x) : 'Unterkunft');
@@ -773,7 +773,7 @@ export const ukDay = (d, all) => {
   });
   return out;
 };
-const ukCol = x => {
+export const ukCol = x => {
   const u = get('urlaub', x.reise);
   return u ? tripCol(u) : TRIPCOL[0];
 };

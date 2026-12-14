@@ -3,7 +3,7 @@
 //
 // Aufbau:
 //   core/      Grundlagen: Hilfsfunktionen, Daten, Personen, Termine, Dialog, Navigation, Klick-Aktionen
-//   views/     eine Datei pro Bereich (Übersicht, Kalender, Urlaub, Essen, Einkauf, Merkzettel, Kontakte)
+//   views/     eine Datei pro Bereich (Woche, Monat, Urlaub, Essen, Einkauf, Erinnerungen/Notizen, Kontakte, Mehr)
 //   features/  größere Funktionen: Unterkünfte, Push-Nachrichten, „Mein Tag“, Familie & Sicherung
 import { S, app, get, loaded, pend, status } from './core/data.js';
 import { initDialog } from './core/dialog.js';
@@ -21,6 +21,7 @@ import { initKalender } from './views/kalender.js';
 import { initKontakte } from './views/kontakte.js';
 import { initMerkzettel } from './views/merkzettel.js';
 import { initUrlaub } from './views/urlaub.js';
+import { initWoche } from './views/woche.js';
 
 function start() {
   route();
@@ -69,5 +70,6 @@ initEinkauf();
 initMerkzettel();
 initKontakte();
 initUrlaub();
+initWoche();
 initNav();
 start();

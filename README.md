@@ -1,6 +1,6 @@
 # Familienplaner
 
-Ein ruhiger, heller Familienplaner in Schwarz, Weiß und Orange: Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen und wichtige Kontakte.
+Ein ruhiger, heller Familienplaner in Schwarz, Weiß und Orange: Wochentafel mit Mittagessen, Terminen je Person, Einkauf und Erinnerungen auf einen Blick, Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen und wichtige Kontakte.
 
 Der Planer ist reines HTML, CSS und JavaScript ohne Build-Schritt. Er läuft direkt über GitHub Pages. Gemeinsame Daten liegen in Firebase (Firestore), angemeldet wird mit Google.
 
@@ -20,7 +20,7 @@ js/core/                   Grundlagen, von allen Bereichen genutzt
   dialog.js                Dialogfenster und Formular-Bausteine
   events.js                Klick-Aktionen und Eingabezeilen (Anmeldung je Modul)
   nav.js                   Navigation, Handy-Leiste, Plus-Knopf
-js/views/                  ein Modul pro Bereich (Übersicht, Kalender, Urlaub, Essen, Einkauf, Merkzettel, Kontakte)
+js/views/                  ein Modul pro Bereich (Woche, Monat, Urlaub, Essen, Einkauf, Erinnerungen & Notizen, Kontakte, Mehr)
 js/features/               größere Funktionen: Unterkünfte, Push, „Mein Tag“, Familie & Sicherung
 js/store.js                Speicher: lokal im Browser oder Firebase
 js/config.js               Deine Einstellungen (Firebase-Zugang, Familienname)

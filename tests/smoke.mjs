@@ -20,13 +20,19 @@ const NOW = new Date('2026-12-14T08:00:00+01:00'); // Montag, KW 51
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const SAVE = arg('--save'), COMPARE = arg('--compare');
 
-// Bereiche und Schritte. Jeder Schritt: Name, Ziel-Adresse (#…) und optional Klicks danach.
+// Bereiche und Schritte. Jeder Schritt: Name, Ziel-Adresse (#…), optional Klicks danach, welcher Teil
+// verglichen wird (Standard #main) und ob der Schritt nur auf 'desktop' oder 'handy' läuft.
 const STEPS = [
-  ['uebersicht', '#uebersicht'],
-  ['kalender', '#kalender'],
-  ['kalender-tag', '#kalender', ['[data-act="day"][data-d="2026-12-16"]']],
-  ['kalender-filter', '#kalender', ['[data-act="flt"][data-k="frau"]']],
-  ['jahr', '#kalender', ['[data-act="calV"][data-k="jahr"]']],
+  ['woche', '#woche'],
+  ['woche-tag-mi', '#woche', ['[data-act="wkDay"][data-d="2026-12-16"]'], '#main', 'handy'],
+  ['woche-liste', '#woche', ['[data-act="wkMode"][data-k="liste"]'], '#main', 'handy'],
+  ['woche-filter', '#woche', ['[data-act="flt"][data-k="frau"]']],
+  ['woche-weiter', '#woche', ['[data-act="wk"][data-n="7"]']],
+  ['monat', '#monat'],
+  ['monat-tag', '#monat', ['[data-act="day"][data-d="2026-12-16"]']],
+  ['monat-filter', '#monat', ['[data-act="flt"][data-k="frau"]']],
+  ['monat-zur-woche', '#monat', ['[data-act="day"][data-d="2026-12-22"]', '[data-act="wkShow"]']],
+  ['jahr', '#monat', ['[data-act="calV"][data-k="jahr"]']],
   ['urlaub', '#urlaub'],
   ['reise', '#urlaub', ['[data-act="tripSel"][data-id="u1"]']],
   ['reise-notizen', '#urlaub', ['[data-act="tripSel"][data-id="u1"]', '[data-act="tTab"][data-k="notizen"]']],
@@ -36,21 +42,26 @@ const STEPS = [
   ['essen', '#essen'],
   ['essen-weiter', '#essen', ['[data-act="wk"][data-n="7"]']],
   ['einkauf', '#einkauf'],
-  ['merkzettel', '#merkzettel'],
+  ['erinnerungen', '#erinnerungen'],
+  ['notizen', '#notizen'],
   ['kontakte', '#kontakte'],
+  ['mehr', '#mehr'],
+  ['alte-adresse', '#uebersicht'],
   // Dialoge
-  ['dlg-termin-neu', '#kalender', ['[data-act="newEv"]'], '#mb'],
-  ['dlg-termin', '#kalender', ['[data-act="day"][data-d="2026-12-14"]', '[data-act="ev"][data-id="t1"]'], '#mb'],
-  ['dlg-erinnerung', '#merkzettel', ['[data-act="remNew"]'], '#mb'],
-  ['dlg-notiz', '#merkzettel', ['[data-act="noteNew"]'], '#mb'],
+  ['dlg-termin-neu', '#monat', ['[data-act="newEv"]'], '#mb'],
+  ['dlg-termin', '#monat', ['[data-act="day"][data-d="2026-12-14"]', '[data-act="ev"][data-id="t1"]'], '#mb'],
+  ['dlg-termin-zeile', '#woche', ['[data-act="newEv"][data-w="tochter"]'], '#mb'],
+  ['dlg-essen', '#woche', ['[data-act="meal"]'], '#mb'],
+  ['dlg-erinnerung', '#erinnerungen', ['[data-act="remNew"]'], '#mb'],
+  ['dlg-notiz', '#notizen', ['[data-act="noteNew"]'], '#mb'],
   ['dlg-kontakt', '#kontakte', ['[data-act="ctNew"]'], '#mb'],
   ['dlg-urlaub', '#urlaub', ['[data-act="auNew"]'], '#mb'],
   ['dlg-reise', '#urlaub', ['[data-act="tripNew"]'], '#mb'],
   ['dlg-unterkunft', '#urlaub', ['[data-act="tripSel"][data-id="u1"]', '[data-act="ukNew"]'], '#mb'],
   ['dlg-buchung', '#urlaub', ['[data-act="tripSel"][data-id="u1"]', '[data-act="ukBook"][data-id="x1"]'], '#mb'],
-  ['dlg-familie', '#uebersicht', ['#fam'], '#mb'],
-  ['mein-tag', '#uebersicht', ['[data-act="meinTag"]'], '#hib'],
-  ['plus', '#uebersicht', ['#fab'], '#pop'],
+  ['dlg-familie', '#woche', ['#fam'], '#mb'],
+  ['mein-tag', '#woche', ['[data-act="meinTag"]'], '#hib'],
+  ['plus', '#woche', ['#fab, #neu'], '#pop'],
 ];
 
 
@@ -58,13 +69,20 @@ const STEPS = [
 const FLOWS = [
   ['Einkauf dazu', '#einkauf', async p => { await p.fill('#neu-einkauf', 'Kaffee'); await p.press('#neu-einkauf', 'Enter'); },
     d => d.einkauf.some(x => x.text === 'Kaffee' && !x.erledigt)],
+  ['Einkauf in der Woche', '#woche', async p => { await p.fill('#wk-einkauf', 'Tee'); await p.press('#wk-einkauf', 'Enter'); },
+    d => d.einkauf.some(x => x.text === 'Tee')],
   ['Einkauf abhaken', '#einkauf', p => p.click('[data-act="shop"][data-id="e1"]'), d => d.einkauf.find(x => x.id === 'e1').erledigt],
-  ['Termin anlegen', '#kalender', async p => { await p.click('[data-act="newEv"]'); await p.fill('#mb [name=titel]', 'Elternabend'); await p.click('#mf [type=submit]'); },
+  ['Termin anlegen', '#monat', async p => { await p.click('[data-act="newEv"]'); await p.fill('#mb [name=titel]', 'Elternabend'); await p.click('#mf [type=submit]'); },
     d => d.termine.some(x => x.titel === 'Elternabend' && x.datum === '2026-12-14')],
-  ['Erinnerung erledigt', '#merkzettel', p => p.click('[data-act="rem"][data-id="r1"]'), d => d.erinnerungen.find(x => x.id === 'r1').erledigt],
+  ['Termin aus der Tafel', '#woche', async p => { await p.click('[data-act="newEv"][data-w="tochter"][data-d="2026-12-17"]'); await p.fill('#mb [name=titel]', 'Klausur'); await p.click('#mf [type=submit]'); },
+    d => d.termine.some(x => x.titel === 'Klausur' && x.datum === '2026-12-17' && x.wer.join() === 'tochter')],
+  ['Mittagessen aus der Tafel', '#woche', async p => { await p.click('[data-act="meal"][data-d="2026-12-18"]'); await p.fill('#mb [name=gericht]', 'Pfannkuchen'); await p.fill('#mb [name=zutaten]', 'Eier, Mehl'); await p.click('#mf [type=submit]'); },
+    d => { const w = d.essen.find(x => x.id === '2026-W51'); return w.tage[4].gericht === 'Pfannkuchen' && w.tage[0].gericht === 'Linsensuppe'; }],
+  ['Erinnerung erledigt', '#erinnerungen', p => p.click('[data-act="rem"][data-id="r1"]'), d => d.erinnerungen.find(x => x.id === 'r1').erledigt],
   ['Essen eintragen', '#essen', async p => { await p.fill('#m-g-2', 'Gulasch'); await p.locator('#m-g-2').blur(); },
     d => d.essen.find(x => x.id === '2026-W51').tage[2].gericht === 'Gulasch'],
   ['Zutaten auf den Zettel', '#essen', p => p.click('[data-act="toShop"]'), d => d.einkauf.some(x => x.text === 'Linsen')],
+  ['Letzte Woche übernehmen', '#essen', p => p.click('[data-act="essCopy"]'), d => d.essen.find(x => x.id === '2026-W51').tage[4].gericht === 'Pfannkuchen'],
   ['Packliste dazu', '#urlaub', async p => { await p.click('[data-act="tripSel"][data-id="u1"]'); await p.click('[data-act="tTab"][data-k="pack"]'); await p.fill('form[data-form="trip"] [name=t]', 'Fernglas'); await p.press('form[data-form="trip"] [name=t]', 'Enter'); },
     d => d.urlaub.find(x => x.id === 'u1').packliste.some(x => x.text === 'Fernglas')],
   ['Unterkunft abstimmen', '#urlaub', async p => { await p.click('[data-act="tripSel"][data-id="u1"]'); await p.click('[data-act="tTab"][data-k="unterkunft"]'); await p.click('[data-act="ukVote"][data-id="x2"][data-k="1"]'); },
@@ -105,7 +123,8 @@ async function run(label, ctxOpts) {
     localStorage.setItem('familienplaner-ich', 'christian');
     localStorage.setItem('familienplaner-heute-gezeigt', '2026-12-14|christian');
   }, [JSON.stringify(FIXTURE)]);
-  for (const [name, hash, clicks = [], sel = '#main'] of STEPS) {
+  for (const [name, hash, clicks = [], sel = '#main', only] of STEPS) {
+    if (only && only !== label) continue;
     const page = await ctx.newPage();
     await page.clock.setFixedTime(NOW);
     const errs = [];
@@ -114,7 +133,7 @@ async function run(label, ctxOpts) {
     await page.goto(`http://localhost:${PORT}/${hash}`);
     await page.waitForFunction(() => document.querySelector('#main .card, #main section, #main h2'), null, { timeout: 5000 }).catch(() => errs.push('Ansicht leer'));
     for (const c of clicks) {
-      const el = page.locator(c).first();
+      const el = page.locator(c).locator('visible=true').first();
       if (!(await el.count())) { errs.push('nicht gefunden: ' + c); break; }
       await el.click();
       await page.waitForTimeout(80);

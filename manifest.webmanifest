@@ -3,7 +3,7 @@
   "short_name": "Familie",
   "description": "Kalender, Urlaub, Essensplan, Einkaufszettel, Notizen und Kontakte der Familie.",
   "lang": "de",
-  "start_url": "./#uebersicht",
+  "start_url": "./#woche",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -18,6 +18,6 @@
     { "name": "Urlaub", "url": "./#urlaub" },
     { "name": "Einkaufszettel", "url": "./#einkauf" },
     { "name": "Essensplan", "url": "./#essen" },
-    { "name": "Kalender", "url": "./#kalender" }
+    { "name": "Monat", "url": "./#monat" }
   ]
 }

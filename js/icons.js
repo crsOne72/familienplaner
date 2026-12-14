@@ -33,12 +33,12 @@ function icon(name,marker){const d=I[name];if(!d)return '';
    '<g stroke="currentColor" stroke-width="1.6" filter="url(#fp-w1)">'+d[0]+d[1]+'</g></svg>'}
 window.ICON=icon;
 
-const TAB={uebersicht:1,kalender:1,urlaub:1,essen:1,einkauf:1,merkzettel:1,kontakte:1,familie:1,einstellungen:1};
+// Bereich (#adresse) → Icon
+const TAB={woche:'uebersicht',monat:'kalender',urlaub:'urlaub',essen:'essen',einkauf:'einkauf',erinnerungen:'merkzettel',notizen:'notiz',kontakte:'kontakte',mehr:'mehr'};
 function addIcon(el,name,opts){el.dataset.ico=name;el.insertAdjacentHTML('afterbegin',icon(name,opts&&opts.marker));el.classList.add('has-ico')}
 function deco(root){
   // Menü (Seitenleiste, Handy-Leisten): Links auf #bereich
-  for(const a of root.querySelectorAll('nav a[href^="#"]:not([data-ico]),#pop a[href^="#"]:not([data-ico])')){const k=a.getAttribute('href').slice(1);if(TAB[k])addIcon(a,k)}
-  for(const b of root.querySelectorAll('#bnav [data-pop]:not([data-ico])'))addIcon(b,'mehr');
+  for(const a of root.querySelectorAll('#bnav a[href^="#"]:not([data-ico])')){const k=a.getAttribute('href').slice(1);if(TAB[k])addIcon(a,TAB[k])}
   for(const b of root.querySelectorAll('#pop button:not([data-ico])'))if(/^Familie/.test(b.textContent.trim()))addIcon(b,'familie');
   const fam=document.getElementById('fam');if(fam&&!fam.dataset.ico)addIcon(fam,'familie');
   // Knöpfe „+ …“

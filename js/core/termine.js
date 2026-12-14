@@ -62,9 +62,15 @@ const PUSHV = [
   ['120', '2 Stunden vorher'],
   ['vortag', 'am Vortag um 18 Uhr']
 ];
-export function evForm(e, d) {
+// wer: vorgewählte Personen (z. B. aus einer Zeile der Wochentafel), sonst nach Personenfilter
+export function evForm(e, d, wer) {
   const n = !e;
-  e = e || { datum: d || ui.sel, wer: ui.flt === 'alle' ? pers().map(p => p.k) : [ui.flt], wdh: 'keine', push: '60' };
+  e = e || {
+    datum: d || ui.sel,
+    wer: wer || (ui.flt === 'alle' ? pers().map(p => p.k) : [ui.flt]),
+    wdh: 'keine',
+    push: '60'
+  };
   modal(
     n ? 'Neuer Termin' : 'Termin bearbeiten',
     fld('Was?', inp('titel', e.titel, 'required placeholder="z. B. Zahnarzt"')) +
@@ -107,5 +113,12 @@ export function evForm(e, d) {
 }
 
 export function initTermine() {
-  actions({ newEv: b => evForm(null, b.dataset.d), ev: (b, id) => evForm(get('termine', id)) });
+  actions({
+    // data-w: 'alle' = gemeinsamer Termin, sonst Personen-Kürzel
+    newEv: b => {
+      const w = b.dataset.w;
+      evForm(null, b.dataset.d, w ? (w === 'alle' ? pers().map(p => p.k) : [w]) : null);
+    },
+    ev: (b, id) => evForm(get('termine', id))
+  });
 }
