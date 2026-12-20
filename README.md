@@ -1,6 +1,6 @@
 # Familienplaner
 
-Ein ruhiger, heller Familienplaner in Schwarz, Weiß und Orange: Wochentafel mit Mittagessen, Terminen je Person, Einkauf und Erinnerungen auf einen Blick, Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen und wichtige Kontakte.
+Ein ruhiger, heller Familienplaner in Schwarz, Weiß und Orange: Wochentafel mit Mittagessen, Terminen je Person, Einkauf und Erinnerungen auf einen Blick, Kalender mit Monats- und Jahresansicht, Schulferien und Feiertage NRW, Urlaubsplanung mit Urlaubsanträgen beim Arbeitgeber, Essensplan, Einkaufszettel, Erinnerungen, Notizen, Geburtstage und wichtige Kontakte.
 
 Der Planer ist reines HTML, CSS und JavaScript ohne Build-Schritt. Er läuft direkt über GitHub Pages. Gemeinsame Daten liegen in Firebase (Firestore), angemeldet wird mit Google.
 
@@ -20,7 +20,7 @@ js/core/                   Grundlagen, von allen Bereichen genutzt
   dialog.js                Dialogfenster und Formular-Bausteine
   events.js                Klick-Aktionen und Eingabezeilen (Anmeldung je Modul)
   nav.js                   Navigation, Handy-Leiste, Plus-Knopf
-js/views/                  ein Modul pro Bereich (Woche, Monat, Urlaub, Essen, Einkauf, Erinnerungen & Notizen, Kontakte, Mehr)
+js/views/                  ein Modul pro Bereich (Woche, Monat, Urlaub, Essen, Einkauf, Erinnerungen & Notizen, Geburtstage, Kontakte, Mehr)
 js/features/               größere Funktionen: Unterkünfte, Push, „Mein Tag“, Familie & Sicherung
 js/store.js                Speicher: lokal im Browser oder Firebase
 js/config.js               Deine Einstellungen (Firebase-Zugang, Familienname)
@@ -84,6 +84,14 @@ Jede Reise hat den Reiter **Unterkünfte**. Dort sammelt ihr Links von Booking.c
 - Anhänge (PDF, Fotos) liegen in Firestore in der Sammlung `dateien`, weil Firebase Storage den kostenpflichtigen Blaze-Tarif braucht. Ein Anhang darf daher höchstens ca. 700 KB groß sein; Fotos werden automatisch verkleinert. Anhänge sind nicht Teil der Sicherungsdatei.
 - Storno-Frist und Restzahlung werden als Erinnerung angelegt (3 Tage vorher fällig), der Preis landet im Budget der Reise, die Aufgabe „Unterkunft buchen“ wird abgehakt. Check-in und Check-out stehen im Kalender.
 
+## Geburtstage
+
+Der Bereich **Geburtstage** (`#geburtstage`, am Handy unter „Mehr“) zeigt den nächsten Geburtstag groß mit Countdown, darunter die folgenden und das ganze Jahr nach Monaten. Pro Person: Tag, Monat, Jahr (freiwillig, dann steht das Alter dabei), Gruppe, Geschenkideen und Notiz. Mit „Geschenk besorgen“ hakt man das Geschenk für dieses Jahr ab. Runde Geburtstage sind orange markiert, der 29. Februar wird in anderen Jahren am 28. gefeiert.
+
+- Geburtstage erscheinen in der Wochentafel (Zeile „Gemeinsam“), im Monat und im Jahr (oranger Ring), rechts in der Woche und in „Mein Tag“.
+- Gespeichert in der Sammlung `geburtstage`: `{name, tag, monat, jahr, gruppe, ideen, notiz, push, besorgt}`.
+- Jährliche Termine mit „Geburtstag“ im Titel bietet der Bereich zur Übernahme an; die Termine werden dabei ersetzt.
+
 ## Push-Nachrichten aufs Handy
 
 Fällige Erinnerungen und Termine kommen als Push-Nachricht aufs Handy, auch wenn der Planer geschlossen ist. Das kostet nichts und braucht keinen Blaze-Tarif:
@@ -95,6 +103,7 @@ Fällige Erinnerungen und Termine kommen als Push-Nachricht aufs Handy, auch wen
 **Wann kommt was?**
 - Erinnerungen: am Fälligkeitstag zur eingetragenen Uhrzeit, ohne Uhrzeit um 8 Uhr.
 - Termine: wie beim Termin unter „Push-Erinnerung“ gewählt (zum Beginn, 15/30/60/120 Minuten vorher oder am Vortag um 18 Uhr). Ganztägige Termine um 8 Uhr. Neue Termine stehen auf „1 Stunde vorher“, ältere Termine bekommen erst eine Nachricht, wenn man es dort einstellt.
+- Geburtstage: um 8 Uhr am Tag und, wenn gewählt, 1, 3, 7 oder 14 Tage vorher (mit Geschenkidee, solange das Geschenk nicht abgehakt ist). Geht an alle.
 - Jede Person bekommt nur, was sie selbst betrifft oder niemandem zugeordnet ist.
 - GitHub startet zeitgesteuerte Aufträge nicht auf die Minute genau. Eine Nachricht kann daher bis zu etwa 15 Minuten, selten auch später ankommen. Was über 3 Stunden zu spät wäre, wird nicht mehr verschickt.
 

@@ -1,4 +1,4 @@
-// Verschickt fällige Erinnerungen und Termine als Push-Nachricht aufs Handy.
+// Verschickt fällige Erinnerungen, Termine und Geburtstage als Push-Nachricht aufs Handy.
 // Läuft alle 15 Minuten als GitHub-Auftrag (.github/workflows/push.yml).
 // Zugang: Dienstkonto-Schlüssel aus der Firebase-Konsole im GitHub-Secret FIREBASE_SERVICE_ACCOUNT.
 //
@@ -21,9 +21,9 @@ const fcm = getMessaging();
 const col = c => db.collection('planer').doc(FAMILIE).collection(c);
 const docs = async c => (await col(c).get()).docs.map(d => ({ ...d.data(), id: d.id }));
 
-const [termine, erinnerungen, geraete] = await Promise.all([docs('termine'), docs('erinnerungen'), docs('push')]);
+const [termine, erinnerungen, geburtstage, geraete] = await Promise.all([docs('termine'), docs('erinnerungen'), docs('geburtstage'), docs('push')]);
 const aktiv = geraete.filter(g => g.token);
-console.log(`${aktiv.length} Gerät(e) mit Push, ${termine.length} Termine, ${erinnerungen.length} Erinnerungen`);
+console.log(`${aktiv.length} Gerät(e) mit Push, ${termine.length} Termine, ${erinnerungen.length} Erinnerungen, ${geburtstage.length} Geburtstage`);
 
 // Ungültige Geräte (App gelöscht, Erlaubnis entzogen) werden aus der Liste entfernt.
 const WEG = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']);
@@ -48,7 +48,7 @@ async function senden(ziele, msg) {
 }
 
 let n = 0;
-for (const msg of faellig({ termine, erinnerungen })) {
+for (const msg of faellig({ termine, erinnerungen, geburtstage })) {
   let ziele = aktiv.filter(g => !msg.personen.length || msg.personen.includes(g.person));
   if (!ziele.length) continue;
   // Pro Gerät erst den Eintrag anlegen: create() schlägt fehl, wenn es ihn schon gibt. So geht nichts doppelt raus,

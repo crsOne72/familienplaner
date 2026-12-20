@@ -12,6 +12,7 @@ const I={
   merkzettel:['<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/>','<path d="M10 20.5a2 2 0 0 0 4 0"/>'],
   notiz:['<path d="M5 3.5h10l4 4v13H5zM15 3.5v4h4M8.5 15.5h5"/>','<path d="M8.5 12h7"/>'],
   kontakte:['<rect x="4.5" y="3.5" width="14" height="17" rx="2"/><path d="M20.5 8v2M20.5 14v2M7.5 17a4 4 0 0 1 8 0"/>','<circle cx="11.5" cy="10" r="2.5"/>'],
+  geburtstag:['<path d="M4 20.5h16M5.5 20.5v-7A1.5 1.5 0 0 1 7 12h10a1.5 1.5 0 0 1 1.5 1.5v7M5.5 16c1.2 1 2.4 1 3.2 0s2.1-1 3.3 0 2.1 1 3.3 0 2-1 3.2 0M12 12V8.8"/>','<path d="M12 3.5c1.4 1.5 1.7 2.7.9 3.6a1.2 1.2 0 0 1-1.8 0c-.8-.9-.5-2.1.9-3.6z"/>'],
   familie:['<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/>','<circle cx="17" cy="10" r="2.3"/><path d="M15.5 15a4 4 0 0 1 5.5 3.7V20"/>'],
   einstellungen:['<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="9" cy="17" r="2"/>','<circle cx="15" cy="7" r="2"/>'],
   plus:['<circle cx="12" cy="12" r="8.5"/>','<path d="M12 8v8M8 12h8"/>'],
@@ -34,7 +35,7 @@ function icon(name,marker){const d=I[name];if(!d)return '';
 window.ICON=icon;
 
 // Bereich (#adresse) → Icon
-const TAB={woche:'uebersicht',monat:'kalender',urlaub:'urlaub',essen:'essen',einkauf:'einkauf',erinnerungen:'merkzettel',notizen:'notiz',kontakte:'kontakte',mehr:'mehr'};
+const TAB={woche:'uebersicht',monat:'kalender',urlaub:'urlaub',essen:'essen',einkauf:'einkauf',erinnerungen:'merkzettel',notizen:'notiz',geburtstage:'geburtstag',kontakte:'kontakte',mehr:'mehr'};
 function addIcon(el,name,opts){el.dataset.ico=name;el.insertAdjacentHTML('afterbegin',icon(name,opts&&opts.marker));el.classList.add('has-ico')}
 function deco(root){
   // Menü (Seitenleiste, Handy-Leisten): Links auf #bereich

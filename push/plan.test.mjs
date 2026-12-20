@@ -58,3 +58,25 @@ test('Ganztägig mit Minutenangabe kommt um 8 Uhr', () => {
   assert.equal(faellig({ termine }, at('2026-12-10', '07:30')).length, 0);
   assert.equal(faellig({ termine }, at('2026-12-10', '08:10'))[0].text, 'Heute');
 });
+
+test('Geburtstag: 7 Tage vorher und am Tag, an alle', () => {
+  const geburtstage = [{ id: 'g', name: 'Oma Gisela', tag: 3, monat: 1, jahr: 1947, push: '7', ideen: 'Gartenschere' }];
+  assert.equal(faellig({ geburtstage }, at('2026-12-27', '07:50')).length, 0);
+  const m = faellig({ geburtstage }, at('2026-12-27', '08:10'));
+  assert.equal(m.length, 1);
+  assert.deepEqual(m[0].personen, []);
+  assert.equal(m[0].key, 'g_g_2027-01-03_7');
+  assert.equal(m[0].text, 'Oma Gisela wird 80 (So, 3.1.) · Geschenkidee: Gartenschere');
+  const h = faellig({ geburtstage }, at('2027-01-03', '08:05'));
+  assert.equal(h.length, 1);
+  assert.equal(h[0].text, 'Oma Gisela wird heute 80. Gratulieren nicht vergessen!');
+  assert.equal(faellig({ geburtstage: [{ ...geburtstage[0], push: '' }] }, at('2027-01-03', '08:05')).length, 0);
+  assert.equal(faellig({ geburtstage }, at('2027-01-03', '12:00')).length, 0); // zu lange her
+});
+
+test('Geburtstag am 29. Februar ohne Jahr', () => {
+  const geburtstage = [{ id: 'f', name: 'Paul', tag: 29, monat: 2, push: '0' }];
+  const m = faellig({ geburtstage }, at('2027-02-28', '08:05'));
+  assert.equal(m.length, 1);
+  assert.equal(m[0].text, 'Paul hat heute Geburtstag. Gratulieren nicht vergessen!');
+});

@@ -3,6 +3,7 @@ import { pushOk } from '../features/push.js';
 import { S, del, get, put } from './data.js';
 import { fld, g, inp, modal } from './dialog.js';
 import { actions } from './events.js';
+import { bdLabel, bdOn } from './geburtstage.js';
 import { ferOn, holOn } from './kalender.js';
 import { chips, evCol, pCol, pName, pers, picks, workDaysFor } from './personen.js';
 import { ui } from './ui.js';
@@ -43,9 +44,13 @@ export const auHtml = a =>
 export const dayInfo = d => {
   const h = holOn(d),
     f = ferOn(d),
-    fr = f ? pers().filter(p => p.ferienfrei) : [];
+    fr = f ? pers().filter(p => p.ferienfrei) : [],
+    bd = bdOn(d);
   return (
     (h ? `<div class="hl">Feiertag: ${h}</div>` : '') +
+    (bd.length
+      ? `<div class="bdl"><span>Geburtstag</span>${bd.map(b => `<button type="button" data-act="bd" data-id="${esc(b.id)}">${esc(bdLabel(b, d))}</button>`).join('')}</div>`
+      : '') +
     (f
       ? `<div class="fl">${f} NRW${fr.length ? ` · ${fr.map(p => esc(p.name)).join(', ')} ${fr.length > 1 ? 'haben' : 'hat'} frei` : ''}</div>`
       : '')
