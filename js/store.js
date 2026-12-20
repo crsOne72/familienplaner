@@ -4,7 +4,7 @@
 //  - firebase: Daten liegen in Firestore, alle angemeldeten Familienmitglieder sehen dieselben Daten live
 import { CONFIG } from './config.js';
 
-export const COLS = ['termine','essen','einkauf','notizen','erinnerungen','kontakte','urlaub','arbeitsurlaub','familie','unterkuenfte'];
+export const COLS = ['termine','essen','einkauf','notizen','erinnerungen','kontakte','urlaub','arbeitsurlaub','familie','unterkuenfte','geburtstage'];
 // Anhänge (z. B. Buchungsbestätigungen) liegen in einer eigenen Sammlung "dateien" und werden nur bei Bedarf geladen.
 const FILES = 'dateien';
 

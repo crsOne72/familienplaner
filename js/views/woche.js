@@ -5,6 +5,7 @@
 // Beide Fassungen stehen im HTML, das CSS zeigt je nach Breite eine davon (Umschaltpunkt 900 px).
 import { S, get } from '../core/data.js';
 import { actions } from '../core/events.js';
+import { bdKurz, bdLabel, bdOn, bdUpcoming } from '../core/geburtstage.js';
 import { ferOn, holOn, nextFer } from '../core/kalender.js';
 import { go, render } from '../core/nav.js';
 import { SHARED, pCol, pers } from '../core/personen.js';
@@ -89,6 +90,9 @@ function itemsFor(d, k) {
   );
   return out;
 }
+// Geburtstage stehen in der Zeile „Gemeinsam“ ganz oben
+const bdItems = d =>
+  bdOn(d).map(b => ({ act: 'bd', id: b.id, t: 'Geburtstag', x: bdLabel(b, d), c: 'var(--orange)', cls: 'bday' }));
 const itemBtn = i =>
   `<button type="button" class="wi ${i.cls}" data-act="${i.act}" data-id="${esc(i.id)}" style="--c:${i.c}">${i.t ? `<b>${esc(i.t)}</b>` : ''}<span>${esc(i.x)}</span></button>`;
 const dayLabel = d => {
@@ -117,7 +121,7 @@ function board() {
   [['alle', 'Gemeinsam', SHARED], ...rowsPers().map(p => [p.k, p.name, col(p.col)])].forEach(([k, name, c]) => {
     h += `<div class="wt-rn"><i style="--c:${c}"></i>${esc(name)}</div>`;
     ds7.forEach(d => {
-      const it = itemsFor(d, k);
+      const it = [...(k === 'alle' ? bdItems(d) : []), ...itemsFor(d, k)];
       h += `<div class="wt-c ${cls(d)}">${it.map(itemBtn).join('')}<button type="button" class="wt-add${it.length ? ' more' : ''}" data-act="newEv" data-d="${d}" data-w="${esc(k)}" aria-label="Termin ${k === 'alle' ? 'für alle' : 'für ' + esc(name)} am ${WDL[pd(d).getDay()]} eintragen">+</button></div>`;
     });
   });
@@ -135,7 +139,7 @@ function strip() {
           ...(mealOf(d).gericht ? ['var(--orange)'] : []),
           ...S.termine.filter(e => occ(e, d) && visible(e.wer)).map(e => (joint(e.wer) ? SHARED : pCol(e.wer[0])))
         ].slice(0, 4);
-      return `<button type="button" class="sd${d === t ? ' now' : ''}${ferOn(d) ? ' fer' : ''}${holOn(d) ? ' hol' : ''}" data-act="wkDay" data-d="${d}" aria-pressed="${d === ui.sel}" aria-label="${WDL[x.getDay()]}, ${x.getDate()}. ${MON[x.getMonth()]}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><span class="sdots">${dots.map(c => `<i style="--c:${c}"></i>`).join('')}</span></button>`;
+      return `<button type="button" class="sd${d === t ? ' now' : ''}${ferOn(d) ? ' fer' : ''}${holOn(d) ? ' hol' : ''}" data-act="wkDay" data-d="${d}" aria-pressed="${d === ui.sel}" aria-label="${WDL[x.getDay()]}, ${x.getDate()}. ${MON[x.getMonth()]}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><span class="sdots">${bdOn(d).length ? '<i class="bdd"></i>' : ''}${dots.map(c => `<i style="--c:${c}"></i>`).join('')}</span></button>`;
     })
     .join('')}</div>`;
 }
@@ -157,7 +161,7 @@ function listView() {
     .map(d => {
       const x = pd(d),
         m = mealOf(d),
-        it = ['alle', ...rowsPers().map(p => p.k)].flatMap(k => itemsFor(d, k)),
+        it = [...bdItems(d), ...['alle', ...rowsPers().map(p => p.k)].flatMap(k => itemsFor(d, k))],
         note = holOn(d) || ferOn(d);
       return `<button type="button" class="wl-d${d === today() ? ' now' : ''}" data-act="wkDay" data-d="${d}" data-k="tag"><span class="wl-h"><b>${WD[x.getDay()]}</b><span>${x.getDate()}.${x.getMonth() + 1}.</span></span><span class="wl-b"><span class="wl-m">${m.gericht ? esc(m.gericht) : '<span class="mut">kein Essen geplant</span>'}</span>${it.map(i => `<span class="wl-i"><i style="--c:${i.c}"></i>${i.t ? esc(i.t) + ' ' : ''}${esc(i.x)}</span>`).join('')}${note ? `<span class="wl-n">${esc(note)}</span>` : ''}</span></button>`;
     })
@@ -165,6 +169,19 @@ function listView() {
 }
 
 // ---------- Rechte Spalte ----------
+// Geburtstage der nächsten drei Wochen (sonst der nächste überhaupt)
+function bdSide(t) {
+  const all = bdUpcoming(t);
+  if (!all.length) return '';
+  const l = all.filter(x => x.n <= 21).slice(0, 4),
+    show = l.length ? l : all.slice(0, 1);
+  return `<section class="ws ws-bd"><h3>Geburtstage</h3><div class="list">${show
+    .map(
+      x =>
+        `<button type="button" class="item bd-it${x.n === 0 ? ' today' : ''}" data-act="bd" data-id="${esc(x.b.id)}"><span class="bd-n">${x.n === 0 ? 'heute' : x.n}${x.n > 0 ? `<small>${x.n === 1 ? 'Tag' : 'Tage'}</small>` : ''}</span><span class="grow"><b>${esc(x.b.name)}</b><br><span class="mut">${[x.a != null ? 'wird ' + x.a : '', bdKurz(x.d)].filter(Boolean).join(' · ')}</span></span></button>`
+    )
+    .join('')}</div><a class="lnk" href="#geburtstage">Alle Geburtstage</a></section>`;
+}
 function side() {
   const t = today(),
     end = ds(addD(ui.wk, 6));
@@ -186,6 +203,7 @@ function side() {
       ''
     )}</div><a class="lnk" href="#einkauf">${shop.length > 8 ? `Alle ${shop.length} ansehen` : 'Ganzen Zettel öffnen'}</a></section>
   <section class="ws"><div class="bar"><h3 class="sp">Erinnerungen diese Woche</h3><button class="ib" data-act="remNew" aria-label="Neue Erinnerung">+</button></div><div class="list">${rem.length ? rem.map(remHtml).join('') : '<p class="empty">Diese Woche ist nichts fällig.</p>'}</div><a class="lnk" href="#erinnerungen">Alle Erinnerungen</a></section>
+  ${bdSide(t)}
   ${nx ? `<button type="button" class="ws trip-card" data-act="tripGo" data-id="${esc(nx.id)}"><span>Nächste Reise</span><b>${esc(nx.titel || nx.ziel || 'Reise')} ${nx.von > t ? 'in ' + dayDiff(t, nx.von) + ' Tagen' : 'läuft gerade'}</b><span>${fmtK(nx.von)} – ${fmtK(endOf(nx))}${pk.length ? ` · Packliste ${pk.filter(x => x.erledigt).length}/${pk.length}` : ''}</span></button>` : `<a class="ws trip-card" href="#urlaub"><span>Nächste Reise</span><b>Noch keine geplant</b></a>`}
   ${nf ? `<p class="mut ws-fer">${nf[1] <= t ? 'Gerade' : 'Nächste Schulferien'}: <span class="fl">${nf[0]}</span> ${fmtK(nf[1])} – ${fmtK(nf[2])}</p>` : ''}
   ${pin.map(n => `<button type="button" class="ws note-card" data-act="note" data-id="${esc(n.id)}"><b>${esc(n.titel || 'Notiz')}</b><span>${esc(n.text)}</span></button>`).join('')}

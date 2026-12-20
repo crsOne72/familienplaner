@@ -45,6 +45,9 @@ const STEPS = [
   ['erinnerungen', '#erinnerungen'],
   ['notizen', '#notizen'],
   ['kontakte', '#kontakte'],
+  ['geburtstage', '#geburtstage'],
+  ['geburtstage-gruppe', '#geburtstage', ['[data-act="bdG"][data-k="Familie"]']],
+  ['alte-adresse-geburtstag', '#geburtstag'],
   ['mehr', '#mehr'],
   ['alte-adresse', '#uebersicht'],
   // Dialoge
@@ -55,6 +58,10 @@ const STEPS = [
   ['dlg-erinnerung', '#erinnerungen', ['[data-act="remNew"]'], '#mb'],
   ['dlg-notiz', '#notizen', ['[data-act="noteNew"]'], '#mb'],
   ['dlg-kontakt', '#kontakte', ['[data-act="ctNew"]'], '#mb'],
+  ['dlg-geburtstag-neu', '#geburtstage', ['[data-act="bdNew"]'], '#mb'],
+  ['dlg-geburtstag', '#geburtstage', ['[data-act="bd"][data-id="b1"]'], '#mb'],
+  ['dlg-geburtstag-woche', '#woche', ['[data-act="bd"][data-id="b2"]'], '#mb'],
+  ['dlg-geburtstag-monat', '#monat', ['[data-act="day"][data-d="2026-12-16"]', '.bdl [data-act="bd"][data-id="b3"]'], '#mb'],
   ['dlg-urlaub', '#urlaub', ['[data-act="auNew"]'], '#mb'],
   ['dlg-reise', '#urlaub', ['[data-act="tripNew"]'], '#mb'],
   ['dlg-unterkunft', '#urlaub', ['[data-act="tripSel"][data-id="u1"]', '[data-act="ukNew"]'], '#mb'],
@@ -87,6 +94,11 @@ const FLOWS = [
     d => d.urlaub.find(x => x.id === 'u1').packliste.some(x => x.text === 'Fernglas')],
   ['Unterkunft abstimmen', '#urlaub', async p => { await p.click('[data-act="tripSel"][data-id="u1"]'); await p.click('[data-act="tTab"][data-k="unterkunft"]'); await p.click('[data-act="ukVote"][data-id="x2"][data-k="1"]'); },
     d => d.unterkuenfte.find(x => x.id === 'x2').stimmen.christian === 1],
+  ['Geburtstag anlegen', '#geburtstage', async p => { await p.click('[data-act="bdNew"]'); await p.fill('#mb [name=name]', 'Opa Heinz'); await p.selectOption('#mb [name=tag]', '7'); await p.selectOption('#mb [name=monat]', '3'); await p.fill('#mb [name=jahr]', '1944'); await p.click('#mf [type=submit]'); },
+    d => d.geburtstage.some(x => x.name === 'Opa Heinz' && x.tag === 7 && x.monat === 3 && x.jahr === 1944)],
+  ['Geschenk abhaken', '#geburtstage', p => p.click('[data-act="bdGift"][data-id="b2"]'), d => d.geburtstage.find(x => x.id === 'b2').besorgt === '2026'],
+  ['Geburtstage aus Terminen', '#geburtstage', p => p.click('[data-act="bdImport"]'),
+    d => !d.termine.some(x => x.id === 't4') && d.geburtstage.some(x => x.name === 'Tante Ute' && x.tag === 18 && x.monat === 12 && x.jahr === 1960)],
   ['Kontakt suchen', '#kontakte', async p => { await p.fill('#ksuche', 'Notruf'); },
     d => true]
 ];

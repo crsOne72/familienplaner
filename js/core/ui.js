@@ -11,6 +11,7 @@ export const ui = {
   calM: new Date(now.getFullYear(), now.getMonth(), 1), // angezeigter Monat im Kalender
   calV: 'monat', // Kalender: 'monat' oder 'jahr'
   yr: now.getFullYear(), // Jahresansicht
+  bdG: 'alle', // Geburtstage: Gruppenfilter
   q: '', // Suche in den Kontakten
   trip: null, // gewählte Reise (id)
   tTab: 'unterkunft', // Reiter in der Reise

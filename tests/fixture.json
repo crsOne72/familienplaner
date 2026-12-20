@@ -45,5 +45,12 @@
   "unterkuenfte": [
     {"id":"x1","reise":"u1","url":"https://www.booking.com/hotel/de/duenenblick.html","titel":"Ferienhaus Dünenblick","plattform":"Booking.com","status":"gebucht","stimmen":{"christian":1,"frau":1},"kommentare":{"c1":{"wer":"frau","text":"Sieht toll aus","ts":1765000000000}},"buchung":{"ein":"2027-03-22","einZeit":"16:00","aus":"2027-04-03","ausZeit":"10:00","adresse":"Strandweg 5, Zingst","nr":"4711","preis":1240,"bezahlt":"anzahlung","storno":"2027-03-01","rest":"2027-03-01"}},
     {"id":"x2","reise":"u1","url":"https://www.airbnb.de/rooms/123","titel":"Wohnung am Hafen","ort":"Zingst","plattform":"Airbnb","status":"idee","preis":95,"preisArt":"nacht","anreise":"2027-03-22","abreise":"2027-04-03","stimmen":{"tochter":-1},"von":"christian","ts":1765000000000}
+  ],
+  "geburtstage": [
+    {"id":"b1","name":"Oma Gisela","tag":3,"monat":1,"jahr":1947,"gruppe":"Familie","ideen":"Gartenschere, Hörbuch","push":"7"},
+    {"id":"b2","name":"Mia","tag":14,"monat":12,"jahr":2008,"gruppe":"Freunde","push":"0"},
+    {"id":"b3","name":"Onkel Jens","tag":16,"monat":12,"jahr":1966,"gruppe":"Familie","besorgt":"2026","push":"1"},
+    {"id":"b4","name":"Paul","tag":29,"monat":2,"jahr":"","gruppe":"Freunde","push":""},
+    {"id":"b5","name":"Frau Krüger","tag":21,"monat":5,"jahr":1958,"gruppe":"Nachbarn","notiz":"Blumen vorbeibringen"}
   ]
 }

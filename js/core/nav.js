@@ -4,6 +4,7 @@
 import { ukForm } from '../features/unterkuenfte.js';
 import { vEinkauf } from '../views/einkauf.js';
 import { mealForm, vEssen } from '../views/essen.js';
+import { bdForm, vGeburtstage } from '../views/geburtstage.js';
 import { vKalender } from '../views/kalender.js';
 import { vKontakte } from '../views/kontakte.js';
 import { vMehr } from '../views/mehr.js';
@@ -24,10 +25,11 @@ const TABS = [
   ['einkauf', 'Einkauf', 2],
   ['erinnerungen', 'Erinnerungen', 2],
   ['notizen', 'Notizen', 2],
+  ['geburtstage', 'Geburtstage', 2],
   ['kontakte', 'Kontakte', 2]
 ];
 // Frühere Adressen (Lesezeichen, Push-Nachrichten) führen weiter zum passenden Bereich.
-const ALIAS = { uebersicht: 'woche', kalender: 'monat', termine: 'monat', merkzettel: 'erinnerungen' };
+const ALIAS = { geburtstag: 'geburtstage', uebersicht: 'woche', kalender: 'monat', termine: 'monat', merkzettel: 'erinnerungen' };
 function vLogin() {
   const u = app.store && app.store.user;
   if (app.state === 'denied')
@@ -42,6 +44,7 @@ const V = {
   einkauf: vEinkauf,
   erinnerungen: vErinnerungen,
   notizen: vNotizen,
+  geburtstage: vGeburtstage,
   kontakte: vKontakte,
   mehr: vMehr
 };
@@ -103,6 +106,7 @@ const NEU = [
   ['shop', 'Artikel auf den Einkaufszettel'],
   ['rem', 'Erinnerung'],
   ['note', 'Notiz'],
+  ['bd', 'Geburtstag'],
   ['trip', 'Reise planen'],
   ['au', 'Urlaub beim Arbeitgeber'],
   ['uk', 'Unterkunft merken']
@@ -168,6 +172,7 @@ export function initNav() {
     else if (n === 'meal') mealForm(day);
     else if (n === 'rem') remForm();
     else if (n === 'note') noteForm();
+    else if (n === 'bd') bdForm();
     else if (n === 'trip') tripNew();
     else if (n === 'au') auForm(null, { von: day, bis: day });
     else if (n === 'uk') ukForm(null);

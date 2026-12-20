@@ -1,5 +1,6 @@
 // Bereich Monat (Kalender): Monatsraster mit Tagesliste und Jahresansicht mit Ferien und Feiertagen.
 import { actions } from '../core/events.js';
+import { bdLabel, bdOn } from '../core/geburtstage.js';
 import { FERIEN, ferOn, ferRow, holOn, hols } from '../core/kalender.js';
 import { go, render } from '../core/nav.js';
 import { SHARED, evCol, pCol, pName, pers } from '../core/personen.js';
@@ -25,11 +26,13 @@ function monthGrid(m) {
       au = auOn(d),
       h = holOn(d),
       fr = ferRow(d),
-      f = fr ? fr[0] : '';
+      f = fr ? fr[0] : '',
+      bd = bdOn(d);
     const fl = fr && (d === fr[1] || x.getDate() === 1 || x.getDay() === 1);
     const labs = [
       ...(h ? [`<span class="lab hl">${h}</span>`] : []),
       ...(fl ? [`<span class="lab fl">${f}</span>`] : []),
+      ...bd.map(b => `<span class="lab bd">${esc(bdLabel(b, d))}</span>`),
       ...tr.map(u => `<span class="lab fill" style="--c:${tripCol(u)}">${esc(u.titel || u.ziel || 'Reise')}</span>`),
       ...au.map(
         a =>
@@ -41,7 +44,7 @@ function monthGrid(m) {
           `<span class="lab" style="--c:${evCol(e)}">${e.zeit && !e.ganz ? esc(e.zeit) + ' ' : ''}${esc(e.titel)}</span>`
       )
     ];
-    c += `<button type="button" class="day${x.getDay() === 0 ? ' sun' : ''}${x.getMonth() !== mo ? ' out' : ''}${d === t ? ' today' : ''}${d === ui.sel ? ' sel' : ''}${f ? ' fer' : ''}${h ? ' hol' : ''}" data-act="day" data-d="${d}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u => `<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a => `<i class="rb${a.status === 'genehmigt' ? '' : ' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${ev
+    c += `<button type="button" class="day${x.getDay() === 0 ? ' sun' : ''}${x.getMonth() !== mo ? ' out' : ''}${d === t ? ' today' : ''}${d === ui.sel ? ' sel' : ''}${f ? ' fer' : ''}${h ? ' hol' : ''}" data-act="day" data-d="${d}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}${bd.length ? ', Geburtstag: ' + esc(bd.map(b => b.name).join(', ')) : ''}, ${ev.length} Termine"><span class="n">${x.getDate()}</span><span class="rbs">${tr.map(u => `<i class="rb" style="--c:${tripCol(u)}"></i>`).join('')}${au.map(a => `<i class="rb${a.status === 'genehmigt' ? '' : ' dash'}" style="--c:${pCol(a.wer)}"></i>`).join('')}</span><span class="dots">${bd.length ? '<i class="bdd"></i>' : ''}${ev
       .slice(0, 5)
       .map(e => `<i style="--c:${evCol(e)}"></i>`)
       .join(
@@ -58,7 +61,7 @@ const legend = () =>
     )
     .join(
       ''
-    )}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
+    )}<span class="chip" style="--c:${SHARED}">gemeinsam</span><span class="chip fer">Schulferien NRW</span><span class="chip hol">Feiertag</span><span class="chip bdc">Geburtstag</span><span class="mut">gestrichelt = Urlaub noch nicht genehmigt</span></div>`;
 
 // Sicherung: wann zuletzt heruntergeladen (für alle gemeinsam in familie/sicherung)
 export function vKalender() {
@@ -87,19 +90,20 @@ function vJahr(tg) {
         w = x.getDay(),
         tr = tripOn(d),
         au = auOn(d),
-        ev = evOn(d);
+        ev = evOn(d),
+        bd = bdOn(d);
       const bars = [...tr.map(u => [tripCol(u), false]), ...au.map(a => [pCol(a.wer), a.status !== 'genehmigt'])]
         .slice(0, 2)
         .map(([cc, dash], i) => `<i class="yb${dash ? ' dash' : ''}" style="--c:${cc};bottom:${2 + i * 4}px"></i>`)
         .join('');
-      c += `<button type="button" class="yd${f ? ' fer' : ''}${h ? ' hol' : ''}${w === 0 || w === 6 ? ' we' : ''}${d === t ? ' today' : ''}" data-act="dayM" data-d="${d}" title="${fmt(d)}${h ? ' – ' + h : ''}${f ? ' – ' + f : ''}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}">${dd}${ev.length ? '<i class="ed"></i>' : ''}${bars}</button>`;
+      c += `<button type="button" class="yd${f ? ' fer' : ''}${h ? ' hol' : ''}${w === 0 || w === 6 ? ' we' : ''}${d === t ? ' today' : ''}${bd.length ? ' bd' : ''}" data-act="dayM" data-d="${d}" title="${fmt(d)}${h ? ' – ' + h : ''}${f ? ' – ' + f : ''}${bd.length ? ' – Geburtstag: ' + esc(bd.map(b => b.name).join(', ')) : ''}" aria-label="${fmt(d)}${h ? ', ' + h : ''}${f ? ', ' + f : ''}${bd.length ? ', Geburtstag: ' + esc(bd.map(b => b.name).join(', ')) : ''}">${dd}${ev.length ? '<i class="ed"></i>' : ''}${bars}</button>`;
     }
     ms += `<div class="ym"><h3>${MON[mo]}</h3><div class="ymg">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(w => `<b>${w}</b>`).join('')}${c}</div></div>`;
   }
   const fy = FERIEN.filter(f => f[1].slice(0, 4) == String(ui.yr) || f[2].slice(0, 4) == String(ui.yr)),
     hy = Object.entries(hols(ui.yr));
   return `<div class="bar"><button class="ib" data-act="yr" data-n="-1" aria-label="Voriges Jahr">‹</button><h2 style="margin:0">${ui.yr}</h2><button class="ib" data-act="yr" data-n="1" aria-label="Nächstes Jahr">›</button>${tg}<span class="sp"></span><button class="btn g s" data-act="auNew">+ Urlaub beim Arbeitgeber</button><button class="btn s" data-act="tripNew">+ Reise</button></div>${legend()}
-  <div class="yr">${ms}</div><p class="mut">Unter den Tagen: farbiger Strich = Reise bzw. Urlaub einer Person (gestrichelt, solange nicht genehmigt). Punkt = Termin. Tippe auf einen Tag für die Monatsansicht.</p>
+  <div class="yr">${ms}</div><p class="mut">Unter den Tagen: farbiger Strich = Reise bzw. Urlaub einer Person (gestrichelt, solange nicht genehmigt). Punkt = Termin. Orangener Kreis = Geburtstag. Tippe auf einen Tag für die Monatsansicht.</p>
   <div class="split even" style="margin-top:16px"><section class="card"><h3>Schulferien NRW ${ui.yr}</h3>${fy.length ? `<table><tbody>${fy.map(f => `<tr><td>${f[0]}</td><td class="num">${fmtK(f[1])}${f[2] !== f[1] ? ' – ' + fmtK(f[2]) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Für dieses Jahr sind noch keine Ferien hinterlegt.</p>'}<p class="mut">Quelle: Ferienordnung des Schulministeriums NRW. Bewegliche Ferientage legt jede Schule selbst fest.</p></section>
   <section class="card"><h3>Feiertage NRW ${ui.yr}</h3><table><tbody>${hy.map(([d, n]) => `<tr><td>${n}</td><td class="num">${WD[pd(d).getDay()]}, ${fmtK(d)}</td></tr>`).join('')}</tbody></table></section></div>`;
 }
