@@ -138,16 +138,17 @@ function bdImport() {
   for (const e of oldBd()) {
     const [jj, mm, dd] = e.datum.split('-').map(Number);
     const name = (e.titel || '').replace(RX, '').trim() || e.titel;
-    // Liegt das Startdatum weit zurück, ist es vermutlich das Geburtsjahr.
+    // Das Startjahr eines Termins ist nicht sicher das Geburtsjahr: Jahr bleibt leer und steht in der Notiz.
     put('geburtstage', {
       name,
       tag: dd,
       monat: mm,
-      jahr: jj < y - 2 ? jj : '',
+      jahr: '',
       gruppe: 'Familie',
       ideen: '',
-      notiz: e.notiz || '',
-      push: e.push ? '0' : '1'
+      notiz: [e.notiz, jj < y ? `Im Kalender seit ${jj}` : ''].filter(Boolean).join(' · '),
+      // Push wie beim Termin: ausgeschaltet bleibt aus, sonst am Tag
+      push: e.push ? '0' : ''
     });
     del('termine', e.id);
   }
