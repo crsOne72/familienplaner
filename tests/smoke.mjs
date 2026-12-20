@@ -98,7 +98,7 @@ const FLOWS = [
     d => d.geburtstage.some(x => x.name === 'Opa Heinz' && x.tag === 7 && x.monat === 3 && x.jahr === 1944)],
   ['Geschenk abhaken', '#geburtstage', p => p.click('[data-act="bdGift"][data-id="b2"]'), d => d.geburtstage.find(x => x.id === 'b2').besorgt === '2026'],
   ['Geburtstage aus Terminen', '#geburtstage', p => p.click('[data-act="bdImport"]'),
-    d => !d.termine.some(x => x.id === 't4') && d.geburtstage.some(x => x.name === 'Tante Ute' && x.tag === 18 && x.monat === 12 && x.jahr === 1960)],
+    d => !d.termine.some(x => x.id === 't4') && d.geburtstage.some(x => x.name === 'Tante Ute' && x.tag === 18 && x.monat === 12 && x.jahr === '' && x.push === '')],
   ['Kontakt suchen', '#kontakte', async p => { await p.fill('#ksuche', 'Notruf'); },
     d => true]
 ];
