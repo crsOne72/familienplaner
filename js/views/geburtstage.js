@@ -6,6 +6,7 @@ import { fld, g, inp, modal } from '../core/dialog.js';
 import { actions } from '../core/events.js';
 import { bdKurz, bdNext, bdOk, bdRound, bdUpcoming, bdWann } from '../core/geburtstage.js';
 import { render } from '../core/nav.js';
+import { miniHoroskop, sternzeichen } from '../core/sternzeichen.js';
 import { ui } from '../core/ui.js';
 import { MON, esc, isDate, today } from '../core/util.js';
 import { pushOk } from '../features/push.js';
@@ -30,6 +31,18 @@ const roundTag = x => (bdRound(x.a) ? '<span class="bd-rund">runder Geburtstag</
 const gift = x =>
   `<button type="button" class="bd-gift${besorgt(x) ? ' on' : ''}" data-act="bdGift" data-id="${esc(x.b.id)}" aria-pressed="${besorgt(x)}"><span class="chk${besorgt(x) ? ' on' : ''}" aria-hidden="true">${besorgt(x) ? '✓' : ''}</span>${besorgt(x) ? 'Geschenk besorgt' : 'Geschenk besorgen'}</button>`;
 
+const zOf = b => sternzeichen(b.tag, b.monat);
+const zTag = b => {
+  const z = zOf(b);
+  return z ? `<span class="bd-z" title="${z.name}"><span aria-hidden="true">${z.sym}</span> ${z.name}</span>` : '';
+};
+// Mini-Horoskop zum Geburtstag (bleibt bis zum Tag gleich, jedes Jahr ein neues)
+function horo(x) {
+  const z = zOf(x.b),
+    m = miniHoroskop(z, x.d);
+  if (!m) return '';
+  return `<div class="bd-horo"><span class="bd-zs" aria-hidden="true">${z.sym}</span><div><span class="bd-hk">${z.name} · Mini-Horoskop zum Geburtstag</span><p>${esc(m.laune)} ${esc(m.tipp)}</p><span class="bd-hf">${esc(m.art)} Glückszahl ${m.zahl}, Glücksbringer: ${esc(m.glueck)}.</span></div></div>`;
+}
 // Großer Block für den nächsten Geburtstag
 function hero(x) {
   const h = x.n === 0;
@@ -38,15 +51,16 @@ function hero(x) {
   <div class="bd-hb"><span class="bd-kick">${h ? 'Heute hat Geburtstag' : 'Als Nächstes'}</span>
   <button type="button" class="bd-hname" data-act="bd" data-id="${esc(x.b.id)}">${esc(x.b.name)}</button>
   <span class="bd-hmeta">${[ageTxt(x, h), bdKurz(x.d)].filter(Boolean).join(' · ')}${roundTag(x)}</span>
+  ${horo(x)}
   ${x.b.ideen ? `<span class="bd-idee"><span>Geschenkidee</span>${esc(x.b.ideen)}</span>` : ''}
   <span class="bd-hacts">${gift(x)}</span></div></section>`;
 }
 // Kleine Karte für die nächsten Geburtstage danach
 const soon = x =>
-  `<button type="button" class="bd-soon" data-act="bd" data-id="${esc(x.b.id)}"><span class="bd-sn">${x.n === 1 ? 'morgen' : `in ${x.n} Tagen`}</span><b>${esc(x.b.name)}</b><span class="mut">${[x.a != null ? 'wird ' + x.a : '', bdKurz(x.d)].filter(Boolean).join(' · ')}</span>${bdRound(x.a) ? '<span class="bd-rund">rund</span>' : ''}${besorgt(x) ? '<span class="bd-ok">Geschenk ✓</span>' : ''}</button>`;
+  `<button type="button" class="bd-soon" data-act="bd" data-id="${esc(x.b.id)}"><span class="bd-sn">${x.n === 1 ? 'morgen' : `in ${x.n} Tagen`}</span><b>${esc(x.b.name)}</b><span class="mut">${[x.a != null ? 'wird ' + x.a : '', bdKurz(x.d)].filter(Boolean).join(' · ')}</span>${zTag(x.b)}${bdRound(x.a) ? '<span class="bd-rund">rund</span>' : ''}${besorgt(x) ? '<span class="bd-ok">Geschenk ✓</span>' : ''}</button>`;
 // Zeile in der Jahresliste
 const row = x =>
-  `<button type="button" class="bd-row${x.n === 0 ? ' today' : ''}" data-act="bd" data-id="${esc(x.b.id)}"><span class="bd-day">${+x.d.slice(8)}.</span><span class="bd-who"><b>${esc(x.b.name)}</b><span class="mut">${esc(x.b.gruppe || 'Sonstige')}${x.b.ideen ? ' · Idee: ' + esc(x.b.ideen) : ''}</span></span><span class="bd-age">${x.a != null ? `<b>${x.a}</b>` : ''}${bdRound(x.a) ? '<i class="bd-dot" title="runder Geburtstag"></i>' : ''}</span><span class="bd-when">${bdWann(x.n)}${besorgt(x) ? '<br><span class="bd-ok">Geschenk ✓</span>' : ''}</span></button>`;
+  `<button type="button" class="bd-row${x.n === 0 ? ' today' : ''}" data-act="bd" data-id="${esc(x.b.id)}"><span class="bd-day">${+x.d.slice(8)}.</span><span class="bd-who"><b>${esc(x.b.name)}</b><span class="mut">${zOf(x.b) ? `<span title="${zOf(x.b).name}">${zOf(x.b).sym} ${zOf(x.b).name}</span> · ` : ''}${esc(x.b.gruppe || 'Sonstige')}${x.b.ideen ? ' · Idee: ' + esc(x.b.ideen) : ''}</span></span><span class="bd-age">${x.a != null ? `<b>${x.a}</b>` : ''}${bdRound(x.a) ? '<i class="bd-dot" title="runder Geburtstag"></i>' : ''}</span><span class="bd-when">${bdWann(x.n)}${besorgt(x) ? '<br><span class="bd-ok">Geschenk ✓</span>' : ''}</span></button>`;
 
 // Jährliche Termine, die nach Geburtstag aussehen (aus der Zeit vor diesem Bereich)
 const RX = /^\s*(geburtstag|geb\.?|bday)\s*(von\s+)?[:\-–]?\s*|\s*[:\-–]?\s*(geburtstag|geb\.?)\s*$/i;

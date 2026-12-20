@@ -3,12 +3,18 @@ import { S, app, get, loaded, put } from '../core/data.js';
 import { cur } from '../core/dialog.js';
 import { actions } from '../core/events.js';
 import { bdAge, bdOn } from '../core/geburtstage.js';
+import { sternzeichen } from '../core/sternzeichen.js';
 import { evCol, forMe, me, pName, pers, setMe, userMail } from '../core/personen.js';
 import { evForm, occ, tkey } from '../core/termine.js';
 import { $, col, esc, fmtL, isDate, ls, today } from '../core/util.js';
 import { bdForm } from '../views/geburtstage.js';
 import { byF, remForm, remHtml } from '../views/merkzettel.js';
 
+// Zeile unter dem Namen: „wird 80 · ♑ Steinbock“
+const bdSub = (b, t) => {
+  const z = sternzeichen(b.tag, b.monat);
+  return [bdAge(b, t) != null ? `wird ${bdAge(b, t)}` : '', z ? `${z.sym} ${z.name}` : ''].filter(Boolean).join(' · ');
+};
 const HI_KEY = 'familienplaner-heute-gezeigt';
 const HI_SKIP = 'familienplaner-ich-spaeter';
 const myDay = k => {
@@ -95,7 +101,7 @@ function hiShow() {
     .join('');
   hiPaint(
     `<p class="mut hid">${esc(fmtL(t))}</p><h2 id="hit">${hiGreet()}, ${esc(pName(k))}</h2>
-    ${d.bd.length ? `<div class="hi-bd">${d.bd.map(b => `<button type="button" data-hi="bd" data-id="${esc(b.id)}"><span>Heute hat Geburtstag</span><b>${esc(b.name)}</b>${bdAge(b, t) != null ? `<span>wird ${bdAge(b, t)}</span>` : ''}</button>`).join('')}</div>` : ''}
+    ${d.bd.length ? `<div class="hi-bd">${d.bd.map(b => `<button type="button" data-hi="bd" data-id="${esc(b.id)}"><span>Heute hat Geburtstag</span><b>${esc(b.name)}</b><span>${esc(bdSub(b, t))}</span></button>`).join('')}</div>` : ''}
     <p class="hisum">${n ? `Heute ${n === 1 ? 'steht für dich eine Sache' : 'stehen für dich ' + n + ' Sachen'} an.` : d.bd.length ? 'Sonst steht heute für dich nichts an.' : 'Heute steht für dich nichts an.'}</p>
     ${d.ev.length ? `<h3>Termine</h3><div class="list">${evL}</div>` : ''}
     ${d.rem.length ? `<h3>Erinnerungen</h3><div class="list">${d.rem.map(remHtml).join('')}</div>` : ''}

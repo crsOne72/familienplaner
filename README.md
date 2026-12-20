@@ -86,7 +86,7 @@ Jede Reise hat den Reiter **Unterkünfte**. Dort sammelt ihr Links von Booking.c
 
 ## Geburtstage
 
-Der Bereich **Geburtstage** (`#geburtstage`, am Handy unter „Mehr“) zeigt den nächsten Geburtstag groß mit Countdown, darunter die folgenden und das ganze Jahr nach Monaten. Pro Person: Tag, Monat, Jahr (freiwillig, dann steht das Alter dabei), Gruppe, Geschenkideen und Notiz. Mit „Geschenk besorgen“ hakt man das Geschenk für dieses Jahr ab. Runde Geburtstage sind orange markiert, der 29. Februar wird in anderen Jahren am 28. gefeiert.
+Der Bereich **Geburtstage** (`#geburtstage`, am Handy unter „Mehr“) zeigt den nächsten Geburtstag groß mit Countdown, darunter die folgenden und das ganze Jahr nach Monaten. Pro Person: Tag, Monat, Jahr (freiwillig, dann steht das Alter dabei), Gruppe, Geschenkideen und Notiz. Mit „Geschenk besorgen“ hakt man das Geschenk für dieses Jahr ab. Dazu Sternzeichen und ein augenzwinkerndes Mini-Horoskop zum Geburtstag (aus festen Bausteinen, jedes Jahr neu). Runde Geburtstage sind orange markiert, der 29. Februar wird in anderen Jahren am 28. gefeiert.
 
 - Geburtstage erscheinen in der Wochentafel (Zeile „Gemeinsam“), im Monat und im Jahr (oranger Ring), rechts in der Woche und in „Mein Tag“.
 - Gespeichert in der Sammlung `geburtstage`: `{name, tag, monat, jahr, gruppe, ideen, notiz, push, besorgt}`.

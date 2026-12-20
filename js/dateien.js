@@ -18,6 +18,7 @@ self.FP_DATEIEN = [
   'js/core/kalender.js',
   'js/core/nav.js',
   'js/core/personen.js',
+  'js/core/sternzeichen.js',
   'js/core/termine.js',
   'js/core/ui.js',
   'js/core/util.js',
