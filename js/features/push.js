@@ -33,7 +33,7 @@ const devName = () => {
 };
 export const pushOk = () => !!(CONFIG.vapidKey && app.store && app.store.mode === 'firebase' && app.store.user);
 const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const isIOS = () =>
+export const isIOS = () =>
   /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 export const pushIsOn = () => pushCan() && Notification.permission === 'granted' && ls(PUSH_KEY) === 'an';

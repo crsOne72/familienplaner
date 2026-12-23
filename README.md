@@ -21,7 +21,7 @@ js/core/                   Grundlagen, von allen Bereichen genutzt
   events.js                Klick-Aktionen und Eingabezeilen (Anmeldung je Modul)
   nav.js                   Navigation, Handy-Leiste, Plus-Knopf
 js/views/                  ein Modul pro Bereich (Woche, Monat, Urlaub, Essen, Einkauf, Erinnerungen & Notizen, Geburtstage, Kontakte, Mehr)
-js/features/               größere Funktionen: Unterkünfte, Push, „Mein Tag“, Familie & Sicherung
+js/features/               größere Funktionen: Unterkünfte, Push, „Mein Tag“, Familie & Sicherung, iPhone-Widget
 js/store.js                Speicher: lokal im Browser oder Firebase
 js/config.js               Deine Einstellungen (Firebase-Zugang, Familienname)
 js/icons.js                Handgezeichnete Symbole an Knöpfen und Menü
@@ -30,6 +30,7 @@ js/dateien.js              Liste aller Dateien (für Offline-Speicher und Update
 sw.js                      Offline-Speicher und Anzeige der Push-Nachrichten
 firestore.rules            Wer auf die Daten zugreifen darf
 push/                      Versand der Push-Nachrichten (läuft auf GitHub, nicht im Browser)
+widget/                    Skript für das iPhone-Widget (läuft in der App Scriptable)
 tests/                     Kurztest mit Beispieldaten
 .github/workflows/         push.yml: Push-Versand alle 15 Minuten · test.yml: Kurztest bei jedem Pull Request
 ```
@@ -119,6 +120,24 @@ Hinweis: GitHub schaltet Zeitpläne in öffentlichen Repositories ab, wenn es 60
 
 Lokal ohne Senden ansehen, was gerade fällig wäre: im Ordner `push` `npm ci` und dann `FIREBASE_SERVICE_ACCOUNT="$(cat schluessel.json)" node send.mjs --trocken`.
 
+## iPhone-Widget
+
+Web-Apps können auf dem iPhone kein eigenes Widget anbieten. Das Widget läuft deshalb in der kostenlosen App [Scriptable](https://apps.apple.com/de/app/scriptable/id1405459188), das Skript dazu ist `widget/familienplaner-widget.js`. Es zeigt Termine, fällige Erinnerungen, Geburtstage und das Mittagessen in den Größen klein, mittel und groß (groß auch den Einkaufszettel) sowie auf dem Sperrbildschirm.
+
+**Einrichten:** Planer auf dem iPhone öffnen, **Familie > iPhone-Widget**, dort den vier Schritten folgen. Jede Person verbindet ihr eigenes iPhone mit ihrem eigenen Konto.
+
+**So kommt es an die Daten:**
+- „Code kopieren“ übergibt den Anmeldeschlüssel (Refresh-Token) des angemeldeten Kontos an Scriptable. Dort liegt er im Schlüsselbund, nicht im Skript und nicht im Repository.
+- Bei jedem Aktualisieren tauscht das Skript ihn bei Firebase gegen einen Ausweis, der eine Stunde gilt, und fragt damit Firestore ab. Die Firestore-Regeln gelten unverändert.
+- Das Skript liest nur. Der Schlüssel selbst kann aber so viel wie das Konto im Planer, deshalb den Code nicht weitergeben. Trennen: Skript in Scriptable starten, **Verbindung trennen**. Ist das iPhone weg, das Konto in der Firebase-Konsole unter **Authentication** deaktivieren.
+
+**Gut zu wissen:**
+- Das Skript bittet alle 30 Minuten um neue Daten, den genauen Zeitpunkt bestimmt iOS. Ohne Netz bleibt der letzte Stand stehen (bis zu 3 Tage), ab 2 Stunden mit Hinweis „Stand …“.
+- Standard sind die eigenen und gemeinsamen Einträge. Für die ganze Familie beim Widget unter **Widget bearbeiten > Parameter** `alle` eintragen.
+- Antippen öffnet den Planer in Safari, nicht in der App vom Home-Bildschirm.
+- Wird der Firebase-API-Schlüssel später auf die Webadresse beschränkt, kann sich das Widget nicht mehr anmelden.
+- Nach Änderungen am Skript muss es in Scriptable neu eingesetzt werden.
+
 ## Daten sichern
 
 Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder spielst eine Sicherung wieder ein. Das funktioniert lokal und mit Firebase, zum Beispiel um vom lokalen Ausprobieren auf Firebase umzuziehen.
@@ -131,6 +150,7 @@ Kein Build-Schritt, keine Bibliotheken im Browser außer Firebase: Die Dateien u
 - **Knöpfe:** `<button data-act="name" data-id="…" data-k="…">` im HTML, die Aktion dazu im selben Modul mit `actions({ name: (knopf, id, k) => … })`. Eingabezeilen: `<form class="add" data-form="name">` mit Feld `name="t"` und `forms({ name: (form, text, daten) => … })`.
 - **Daten:** `S.sammlung` lesen, mit `put('sammlung', objekt)` und `del('sammlung', id)` ändern (`js/core/data.js`). Neue Sammlungen in `COLS` in `js/store.js` eintragen. Bestehende Felder nicht umbenennen, nur neue ergänzen, damit gespeicherte Daten gültig bleiben.
 - **Testen:** Im Ordner `tests` einmal `npm ci` und `npx playwright install chromium`, dann `node smoke.mjs`. Der Test öffnet alle Bereiche und Dialoge mit Beispieldaten (`tests/fixture.json`) auf Computer- und Handybreite und meldet JavaScript-Fehler. Mit `--save ORDNER` und später `--compare ORDNER` lässt sich prüfen, ob ein Umbau die Anzeige verändert hat.
+- **Widget testen:** `node --test tests/widget.test.mjs` führt das Skript mit nachgebauter Scriptable-Umgebung und Beispieldaten aus.
 - **Schulferien** stehen in `js/core/kalender.js` in der Liste `FERIEN` (Quelle: [Ferienordnung des Schulministeriums NRW](https://www.schulministerium.nrw/service/ferienordnung-fuer-nrw-bis-2029-30)). Hinterlegt sind sie bis Ostern 2028. Weitere Jahre einfach ergänzen.
 - **Feiertage NRW** werden automatisch berechnet (Funktion `hols`).
 - **Farben und Schriften** stehen oben in `css/style.css` als Variablen.

@@ -9,6 +9,7 @@ import { PAL, me, pers, persOpts, setMe, userMail } from '../core/personen.js';
 import { $, col, dayDiff, esc, isDate, today, uid } from '../core/util.js';
 import { COLS } from '../store.js';
 import { pushIsOn, pushOff, pushOn, pushPaint, pushProbe, pushSect } from './push.js';
+import { widgetCode, widgetSect, widgetSkript } from './widget.js';
 
 const BK_TAGE = 30;
 export function backupNote() {
@@ -32,6 +33,7 @@ function famForm() {
         .join('') +
       fld('Weitere Person (optional)', inp('neu', '', 'placeholder="Name"')) +
       pushSect() +
+      widgetSect() +
       (userMail()
         ? ''
         : `<div class="sect"><h3>Ich bin</h3>${fld('Damit dir beim Öffnen nur deine Termine und Erinnerungen angezeigt werden', `<select name="ich">${persOpts(me(), 'Noch nicht gewählt')}</select>`)}</div>`) +
@@ -108,6 +110,8 @@ export function initFamilie() {
     if (x === 'pushAn') pushOn();
     if (x === 'pushAus') pushOff().then(pushPaint);
     if (x === 'pushProbe') pushProbe();
+    if (x === 'wgSkript') widgetSkript();
+    if (x === 'wgCode') widgetCode();
     if (x === 'logout') {
       close();
       if (pushIsOn()) await pushOff();

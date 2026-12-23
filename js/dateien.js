@@ -34,5 +34,6 @@ self.FP_DATEIEN = [
   'js/features/familie.js',
   'js/features/meintag.js',
   'js/features/push.js',
-  'js/features/unterkuenfte.js'
+  'js/features/unterkuenfte.js',
+  'js/features/widget.js'
 ];
