@@ -9,7 +9,7 @@ mkdir -p bilder
 foto() { sleep "${2:-2}"; adb exec-out screencap -p > "bilder/$1.png"; echo "Foto $1"; }
 oberflaeche() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb exec-out cat /sdcard/u.xml; }
 # wartet, bis der Text zu sehen ist
-sehen() { for _ in $(seq 20); do oberflaeche | grep -qF "$1" && { echo "ok: $1"; return; }; sleep 1; done; foto fehler 0; echo "nicht gefunden: $1" >&2; oberflaeche >&2; exit 1; }
+sehen() { local o; for _ in $(seq 20); do o="$(oberflaeche)"; [[ "$o" == *"$1"* ]] && { echo "ok: $1"; return; }; sleep 1; done; foto fehler 0; echo "nicht gefunden: $1" >&2; oberflaeche >&2; exit 1; }
 # tippt auf das Element mit genau diesem Text (Groß/klein egal)
 tippen() {
   sehen "$1"
@@ -30,7 +30,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 
 adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 sleep 20
-if oberflaeche | grep -qF 'text="Wait"'; then tippen Wait; fi
+if [[ "$(oberflaeche)" == *'text="Wait"'* ]]; then tippen Wait; fi
 
 echo "== 1. Fertige APK: installieren, über den Knopf im Planer verbinden"
 adb install -r familienplaner-widget.apk

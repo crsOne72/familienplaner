@@ -20,7 +20,7 @@ import org.json.JSONObject;
 final class Zeichner {
     static final String PLANER = "https://crsone72.github.io/familienplaner/";
     /** Zeilenhöhe im Verhältnis zur Schriftgröße, mit etwas Luft für andere Schriftarten */
-    private static final float ZEILE = 1.3f;
+    private static final float ZEILE = 1.2f;
     private static final int RAND = 14;
 
     private final Context c;
@@ -94,9 +94,12 @@ final class Zeichner {
             v = new RemoteViews(c.getPackageName(), R.layout.widget_schmal);
             kopf(v, 30);
             String unten = !stand.isEmpty() ? stand : essen.gericht.isEmpty() ? "" : essen.kurz + ": " + essen.gericht;
+            float rest = platz - (12 + 30) * f * ZEILE - 4;
+            // Wird es eng (große Schrift, kleines Feld), sind die Termine wichtiger als das Essen.
+            if (rest - 11 * f * ZEILE - 4 < 12 * f * ZEILE) unten = "";
             text(v, R.id.essen, unten, 11);
             v.setViewVisibility(R.id.essen, unten.isEmpty() ? View.GONE : View.VISIBLE);
-            tage(v, platz - (12 + 30 + (unten.isEmpty() ? 0 : 11)) * f * ZEILE - 8, 12, 4);
+            tage(v, unten.isEmpty() ? rest : rest - 11 * f * ZEILE - 4, 12, 4);
         }
         v.setOnClickPendingIntent(android.R.id.background, planer("", 10));
         v.setOnClickPendingIntent(R.id.neu, PendingIntent.getBroadcast(c, 2, new Intent(c, WidgetProvider.class).setAction(WidgetProvider.NEU), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
