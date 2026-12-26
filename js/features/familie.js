@@ -9,7 +9,7 @@ import { PAL, me, pers, persOpts, setMe, userMail } from '../core/personen.js';
 import { $, col, dayDiff, esc, isDate, today, uid } from '../core/util.js';
 import { COLS } from '../store.js';
 import { pushIsOn, pushOff, pushOn, pushPaint, pushProbe, pushSect } from './push.js';
-import { widgetCode, widgetSect, widgetSkript } from './widget.js';
+import { widgetCode, widgetSect, widgetSkript, widgetVerbinden } from './widget.js';
 
 const BK_TAGE = 30;
 export function backupNote() {
@@ -112,6 +112,7 @@ export function initFamilie() {
     if (x === 'pushProbe') pushProbe();
     if (x === 'wgSkript') widgetSkript();
     if (x === 'wgCode') widgetCode();
+    if (x === 'wgVerbinden') widgetVerbinden();
     if (x === 'logout') {
       close();
       if (pushIsOn()) await pushOff();
