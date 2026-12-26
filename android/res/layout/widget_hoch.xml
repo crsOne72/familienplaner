@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/grund" android:clipToOutline="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="bottom" android:baselineAligned="false">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/wochentag" style="@style/Orange" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/tag" style="@style/Tag" />
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/monat" style="@style/Leise" android:layout_marginBottom="6dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/liste" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" />
+        <LinearLayout android:id="@+id/essen_feld" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="6dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/essen_titel" style="@style/Leise" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/essen" style="@style/Text" android:layout_marginTop="1dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/einkauf_feld" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/einkauf_titel" style="@style/Leise" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/einkauf" style="@style/Text" android:layout_marginTop="1dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <ImageView android:id="@+id/neu" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="top|end" android:scaleType="center" android:src="@drawable/neu" android:contentDescription="@string/aktualisieren" />
+</FrameLayout>
