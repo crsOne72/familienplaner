@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.RemoteViews;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -54,10 +55,12 @@ public class WidgetProvider extends AppWidgetProvider {
         LocalDateTime jetzt = LocalDateTime.now();
         Zeichner z = new Zeichner(c, jetzt, laedt);
         for (int id : ids) {
-            // Hochformat: kleinste Breite und größte Höhe
             Bundle o = m.getAppWidgetOptions(id);
-            int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            m.updateAppWidget(id, z.bauen(w > 0 ? w : 320, h > 0 ? h : 150));
+            int minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
+            int minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            if (minW <= 0 || maxW <= 0 || minH <= 0 || maxH <= 0) m.updateAppWidget(id, z.bauen(320, 150)); // Größe noch unbekannt
+            // Querformat ist breit und niedrig, Hochformat schmal und hoch. Der Startbildschirm nimmt, was gerade passt.
+            else m.updateAppWidget(id, new RemoteViews(z.bauen(maxW, minH), z.bauen(minW, maxH)));
         }
         // Weckt das Handy nicht auf: Ist es aus, wird beim nächsten Einschalten gezeichnet.
         c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, z.wechsel.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), wecker(c));
