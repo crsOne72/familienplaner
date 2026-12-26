@@ -43,8 +43,3 @@ jobs:
           name: bildschirmfotos
           path: android/bilder
           if-no-files-found: ignore
-      - name: Bilder ins Protokoll (vorübergehend)
-        if: always()
-        run: |
-          sudo apt-get install -y -q imagemagick >/dev/null
-          for f in android/bilder/*.png; do echo "BILD $(basename $f .png)"; convert "$f" -resize 60% -quality 72 jpg:- | base64 -w 4000 | sed 's/^/B64 /'; done
