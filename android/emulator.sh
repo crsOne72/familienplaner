@@ -24,8 +24,13 @@ for m in re.finditer(r"<node [^>]*>", sys.stdin.read()):
 ' "$1")
 }
 
+# Ein frisch gestarteter Emulator ist zäh: keine Meldungen „App reagiert nicht“, und kurz zur Ruhe kommen lassen
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
 adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+sleep 20
+if oberflaeche | grep -qF 'text="Wait"'; then tippen Wait; fi
 
 echo "== 1. Fertige APK: installieren, über den Knopf im Planer verbinden"
 adb install -r familienplaner-widget.apk

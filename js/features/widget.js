@@ -20,7 +20,7 @@ export function widgetSect() {
   return isIOS() ? iphone() : /Android/.test(navigator.userAgent) ? android() : '';
 }
 function android() {
-  return `<div class="sect"><h3>Widget für Samsung und andere Android-Handys</h3><p class="mut">Zeigt Termine, Erinnerungen, Geburtstage und das Mittagessen auf dem Startbildschirm. Dafür gibt es eine kleine eigene App, die nicht aus dem Play Store kommt.</p>
+  return `<div class="sect"><h3>Samsung- und Android-Widget</h3><p class="mut">Zeigt Termine, Erinnerungen, Geburtstage und das Mittagessen auf dem Startbildschirm. Dafür gibt es eine kleine eigene App, die nicht aus dem Play Store kommt.</p>
   <ol class="mut" style="padding-left:20px"><li><a href="android/familienplaner-widget.apk" download style="color:inherit">Widget-App herunterladen</a>, die Datei öffnen und die Installation für deinen Browser erlauben</li><li>Hier „Verbinden“ antippen und in der App bestätigen</li><li>In der App „Zum Startbildschirm hinzufügen“ antippen</li></ol>
   <p class="mut">Samsung blockiert die Installation? Dann unter Einstellungen › Sicherheit und Datenschutz › Automatische Sperre kurz ausschalten und danach wieder einschalten.</p>
   <div class="acts" style="justify-content:flex-start"><button type="button" class="btn s" data-x="wgVerbinden">Verbinden</button><button type="button" class="btn g s" data-x="wgCode">Code kopieren</button></div>

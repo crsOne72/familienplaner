@@ -142,7 +142,7 @@ Web-Apps können auf dem iPhone kein eigenes Widget anbieten. Das Widget läuft 
 
 Auch auf Android kann eine Web-App kein eigenes Widget anbieten. Dafür gibt es eine kleine App im Ordner `android/`, die nur das Widget mitbringt. Sie kommt nicht aus dem Play Store, sondern als Datei `android/familienplaner-widget.apk` (rund 50 KB, ab Android 8). Inhalt und Regeln sind dieselben wie beim iPhone-Widget. In der Größe 2×2 zeigt es das Wichtigste, in 4×2 dazu das Mittagessen, ab 4×3 auch den Einkaufszettel; je höher, desto mehr Tage.
 
-**Einrichten:** Planer auf dem Handy öffnen, **Familie > Widget für Samsung und andere Android-Handys**, dort den Schritten folgen. Jede Person verbindet ihr Handy mit ihrem eigenen Konto. Blockiert Samsung die Installation, unter **Einstellungen > Sicherheit und Datenschutz > Automatische Sperre** kurz ausschalten und danach wieder einschalten.
+**Einrichten:** Planer auf dem Handy öffnen, **Familie > Samsung- und Android-Widget**, dort den Schritten folgen. Jede Person verbindet ihr Handy mit ihrem eigenen Konto. Blockiert Samsung die Installation, unter **Einstellungen > Sicherheit und Datenschutz > Automatische Sperre** kurz ausschalten und danach wieder einschalten.
 
 **So kommt es an die Daten:** wie das iPhone-Widget (siehe oben). „Verbinden“ übergibt den Anmeldeschlüssel direkt an die App, ohne Zwischenablage. Dort liegt er im privaten Speicher der App und ist von Sicherungen ausgenommen. **Verbindung trennen** in der App löscht ihn samt den gemerkten Einträgen.
 
