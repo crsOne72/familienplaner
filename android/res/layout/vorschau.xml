@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Beispiel für die Widget-Auswahl (ab Android 12) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/grund" android:clipToOutline="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:layout_width="98dp" android:layout_height="match_parent" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Orange" android:textSize="12dp" android:text="Montag" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Tag" android:textSize="38dp" android:text="14" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="bottom" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Leise" android:textSize="11dp" android:text="Mittagessen" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Text" android:textSize="13dp" android:text="Linsensuppe" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="14dp" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingBottom="5dp"><ImageView android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="7dp" android:src="@drawable/punkt_orange" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Text" android:textSize="13dp" android:text="Mia wird 18" /></LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingBottom="5dp"><ImageView android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="7dp" android:src="@drawable/punkt" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Text" android:textSize="13dp" android:text="09:30  Zahnarzt" /></LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingBottom="5dp"><ImageView android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="7dp" android:src="@drawable/ring" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Text" android:textSize="13dp" android:text="Geschenke einpacken" /></LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Orange" android:textSize="12dp" android:paddingBottom="5dp" android:text="Morgen" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingBottom="5dp"><ImageView android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="7dp" android:src="@drawable/punkt" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Text" android:textSize="13dp" android:text="19:00  Sport" /></LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

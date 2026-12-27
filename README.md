@@ -138,6 +138,21 @@ Web-Apps können auf dem iPhone kein eigenes Widget anbieten. Das Widget läuft 
 - Wird der Firebase-API-Schlüssel später auf die Webadresse beschränkt, kann sich das Widget nicht mehr anmelden.
 - Nach Änderungen am Skript muss es in Scriptable neu eingesetzt werden.
 
+## Samsung- und Android-Widget
+
+Auch auf Android kann eine Web-App kein eigenes Widget anbieten. Dafür gibt es eine kleine App im Ordner `android/`, die nur das Widget mitbringt. Sie kommt nicht aus dem Play Store, sondern als Datei `android/familienplaner-widget.apk` (rund 50 KB, ab Android 8). Inhalt und Regeln sind dieselben wie beim iPhone-Widget. In der Größe 2×2 zeigt es das Wichtigste, in 4×2 dazu das Mittagessen, ab 4×3 auch den Einkaufszettel; je höher, desto mehr Tage.
+
+**Einrichten:** Planer auf dem Handy öffnen, **Familie > Samsung- und Android-Widget**, dort den Schritten folgen. Jede Person verbindet ihr Handy mit ihrem eigenen Konto. Blockiert Samsung die Installation, unter **Einstellungen > Sicherheit und Datenschutz > Automatische Sperre** kurz ausschalten und danach wieder einschalten.
+
+**So kommt es an die Daten:** wie das iPhone-Widget (siehe oben). „Verbinden“ übergibt den Anmeldeschlüssel direkt an die App, ohne Zwischenablage. Dort liegt er im privaten Speicher der App und ist von Sicherungen ausgenommen. **Verbindung trennen** in der App löscht ihn samt den gemerkten Einträgen.
+
+**Gut zu wissen:**
+- Android lädt etwa alle 30 Minuten neu, der Kreispfeil im Widget sofort. Bleibt es länger auf einem alten Stand, bei **Einstellungen > Apps > Familienplaner-Widget > Akku** auf „Nicht eingeschränkt“ stellen.
+- In der App lässt sich auf die Einträge der ganzen Familie umschalten.
+- Google will ab 2027 weltweit nur noch Apps von [registrierten Entwicklern](https://support.google.com/android-developer-console/answer/16561738) ohne Umweg installieren lassen. Für Familie und Hobby gibt es dafür ein kostenloses Konto (bis 50 Geräte).
+
+**Neue Fassung bauen** (Linux, ohne Android Studio): `android:versionCode` in `android/AndroidManifest.xml` erhöhen, dann `android/bauen.sh` mit dem Signaturschlüssel starten (Anleitung oben in der Datei). Der Schlüssel gehört nicht ins Repository. Nur mit demselben Schlüssel lässt sich die App auf den Handys aktualisieren. Regeln für Termine und Geburtstage stehen doppelt, in `widget/familienplaner-widget.js` und in `android/src/…/Plan.java`; `android/bauen.sh test` prüft die Android-Seite. Bei Änderungen unter `android/` startet GitHub die App zusätzlich in einem Android-Emulator und legt Bildschirmfotos beim Lauf ab.
+
 ## Daten sichern
 
 Unter **Familie > Daten** lädst du eine Sicherung als JSON-Datei herunter oder spielst eine Sicherung wieder ein. Das funktioniert lokal und mit Firebase, zum Beispiel um vom lokalen Ausprobieren auf Firebase umzuziehen.
